@@ -6,7 +6,7 @@ import vm from 'node:vm';
 // El módulo es un script clásico del navegador: lo ejecutamos en un contexto aislado.
 const context = { window: {} };
 vm.runInNewContext(readFileSync(new URL('../public/presupuestos-pdf.js', import.meta.url), 'utf8'), context);
-const { parsePageSelection, sheetsFor, suggestBinding } = context.window.PresupuestoPdf;
+const { parsePageSelection, printsFor, sheetsFor, suggestBinding } = context.window.PresupuestoPdf;
 
 const BINDINGS = [
   { id: '7-9mm', maxSheets: 50 },
@@ -48,4 +48,19 @@ test('sugiere el anillado más chico donde entran las hojas', () => {
   const many = suggestBinding(600, BINDINGS);
   assert.equal(many.tooMany, true);
   assert.equal(many.quantity, 2);
+});
+
+test('plan lector: 2 páginas por carilla y doble faz = 4 páginas por hoja', () => {
+  assert.equal(sheetsFor(8, 'booklet'), 2);
+  assert.equal(sheetsFor(9, 'booklet'), 3);
+  assert.equal(sheetsFor(7, 'duplex'), 4);
+  assert.equal(sheetsFor(7, 'simple'), 7);
+});
+
+test('impresiones cobradas: cada faz impresa; en plan lector la mitad de las páginas', () => {
+  assert.equal(printsFor(7, 'simple'), 7);
+  assert.equal(printsFor(7, 'duplex'), 7);
+  assert.equal(printsFor(8, 'booklet'), 4);
+  assert.equal(printsFor(9, 'booklet'), 5);
+  assert.equal(printsFor(0, 'booklet'), 0);
 });
