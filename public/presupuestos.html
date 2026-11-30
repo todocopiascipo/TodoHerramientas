@@ -178,6 +178,15 @@
       align-items: start;
     }
 
+    .layout > *,
+    .form-grid > *,
+    .pdf-job-grid > *,
+    .pdf-import > *,
+    .pdf-job > *,
+    .field > * {
+      min-width: 0;
+    }
+
     .panel {
       border: 1px solid var(--line);
       border-radius: var(--radius);
@@ -934,7 +943,9 @@
 
     .faz-switch {
       display: inline-grid;
-      grid-template-columns: 1fr 1fr;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      width: 100%;
       padding: 4px;
       border-radius: var(--radius);
       background: var(--surface-soft);
@@ -943,7 +954,9 @@
 
     .faz-switch button {
       min-height: 38px;
-      padding: 0 16px;
+      padding: 4px 6px;
+      font-size: 0.88rem;
+      line-height: 1.15;
       border: 0;
       border-radius: 6px;
       background: transparent;
@@ -1063,9 +1076,94 @@
 
     .pdf-job-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.1fr) auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 12px;
       align-items: start;
+    }
+
+    .pdf-job-grid.is-type {
+      grid-template-columns: minmax(0, 1fr) minmax(110px, auto);
+    }
+
+    .pdf-job-grid.is-faz {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    }
+
+    .faz-hint {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .pdf-job-bind {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      color: #344154;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .pdf-job-bind input {
+      width: 20px;
+      min-height: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--brand-a);
+    }
+
+    .pdf-job-bind small {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .pdf-binding-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .binding-auto {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding: 10px 12px;
+      border: 1px dashed rgba(30, 97, 168, 0.35);
+      border-radius: var(--radius);
+      background: rgba(30, 97, 168, 0.04);
+      font-size: 0.88rem;
+    }
+
+    .binding-auto span {
+      flex: 1 1 160px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .binding-auto small {
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .preview-mode {
+      display: grid;
+      gap: 6px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .preview-mode small {
+      color: #87591b;
+      font-size: 0.78rem;
+      font-weight: 600;
     }
 
     .pdf-job-grid select,
@@ -1098,7 +1196,9 @@
     }
 
     @media (max-width: 640px) {
-      .pdf-job-grid {
+      .pdf-job-grid,
+      .pdf-job-grid.is-type,
+      .pdf-job-grid.is-faz {
         grid-template-columns: 1fr;
       }
     }
@@ -1135,7 +1235,7 @@
             <label class="pdf-drop" id="pdfDrop">
               <input id="pdfInput" type="file" accept="application/pdf,.pdf" multiple aria-label="Elegir PDF para presupuestar">
               <strong>Soltá un PDF acá o hacé clic para elegirlo</strong>
-              <span>Se cuentan las páginas. Cómo se imprime (tipo, faz y páginas) lo elegís vos. Podés cargar varios archivos.</span>
+              <span>Se cuentan las páginas. Cómo se imprime (tipo, faz y páginas) y si va anillado lo elegís en cada PDF. Podés cargar varios archivos.</span>
             </label>
             <div class="pdf-jobs" id="pdfJobs"></div>
             <div class="pdf-result" id="pdfResult" hidden></div>
@@ -1196,6 +1296,13 @@
         <div class="preview-top">
           <h2>Vista previa</h2>
           <span class="total-chip" id="totalChip">Total $0</span>
+        </div>
+        <div class="preview-mode" id="previewMode" hidden>
+          <div class="faz-switch" role="radiogroup" aria-label="Formato del presupuesto">
+            <button type="button" role="radio" aria-checked="true" data-preview-mode="summary">Resumen</button>
+            <button type="button" role="radio" aria-checked="false" data-preview-mode="detail">Detalle por PDF</button>
+          </div>
+          <small id="previewModeNote" hidden></small>
         </div>
         <div class="whatsapp-area">
           <pre class="message-bubble empty-message" id="preview"></pre>
@@ -1260,7 +1367,9 @@
       pdfBusy: false,
       nextPdfId: 1,
       pdfApplied: new Set(),
-      duplexKeys: new Set()
+      // Faz usada por línea (ej. "A4-bw" → {"duplex"}), para aclararla en el mensaje.
+      fazByKey: new Map(),
+      detailed: false
     };
 
     const moneyFormatter = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
@@ -1394,13 +1503,18 @@
       `).join("");
     }
 
-    function getBindingSubtotal() {
-      return state.bindings.reduce((total, binding) => total + toNumber(binding.quantity) * getBindingOption(binding.type).price, 0);
+    // Anillados manuales más los automáticos de cada PDF marcado "Anillar este PDF".
+    function getAllBindings() {
+      return [...state.bindings, ...getAutoBindings()];
     }
 
-    function getGroupedBindings() {
+    function getBindingSubtotal() {
+      return getAllBindings().reduce((total, binding) => total + toNumber(binding.quantity) * getBindingOption(binding.type).price, 0);
+    }
+
+    function getGroupedBindings(bindings = getAllBindings()) {
       const grouped = new Map();
-      state.bindings.forEach((binding) => {
+      bindings.forEach((binding) => {
         const quantity = toNumber(binding.quantity);
         if (!quantity) return;
         const option = getBindingOption(binding.type);
@@ -1414,11 +1528,21 @@
 
     function renderBindings() {
       const list = $("[data-binding-list]");
+      const auto = getAutoBindings();
+      const autoMarkup = auto.map((binding) => {
+        const option = getBindingOption(binding.type);
+        return `
+          <div class="binding-auto">
+            <span><b>${binding.quantity === 1 ? "" : `${binding.quantity} × `}${option.label}</b> · ${escapeHtml(binding.jobName)}</span>
+            <small>Automático por PDF · ${formatMoney(binding.quantity * option.price)}</small>
+          </div>
+        `;
+      }).join("");
       if (!state.bindings.length) {
-        list.innerHTML = `<p class="binding-empty">Todavía no agregaste anillados a este presupuesto.</p>`;
+        list.innerHTML = autoMarkup || `<p class="binding-empty">Todavía no agregaste anillados a este presupuesto.</p>`;
         return;
       }
-      list.innerHTML = state.bindings.map((binding) => {
+      list.innerHTML = autoMarkup + state.bindings.map((binding) => {
         const option = getBindingOption(binding.type);
         const optionsMarkup = BINDING_OPTIONS.map((item) =>
           `<option value="${item.id}" ${item.id === binding.type ? "selected" : ""}>${item.label} · hasta ${item.maxSheets} hojas</option>`).join("");
@@ -1466,6 +1590,7 @@
     }
 
     function render() {
+      if (state.pdfFiles.length) updateJobCards();
       const lines = getLines();
       lines.forEach((line) => {
         line.row.querySelector("[data-subtotal]").textContent = formatMoney(line.total);
@@ -1489,16 +1614,9 @@
         return { message: EMPTY_MESSAGE, total, isEmpty: true };
       }
 
-      const text = [];
-      lines.filter((line) => line.quantity > 0).forEach((line) => {
-        const faz = state.duplexKeys.has(`${line.size}-${line.type.id}`) ? " doble faz" : "";
-        const unit = line.quantity === 1 ? "impresión" : "impresiones";
-        text.push(`${line.quantity} ${unit} ${line.size} ${line.type.label}${faz} (${formatMoney(line.price)} c/u): ${formatMoney(line.total)}`);
-      });
-      getGroupedBindings().forEach((binding) => {
-        const label = binding.quantity === 1 ? "1 Anillado" : `${binding.quantity} Anillados`;
-        text.push(`${label} ${binding.label}: ${formatMoney(binding.total)}`);
-      });
+      const detail = state.detailed && state.pdfFiles.length ? buildDetailLines(lines) : null;
+      renderPreviewMode(detail);
+      const text = detail ? detail.text : buildSummaryLines(lines);
       if (discount.amount > 0) {
         text.push(`Descuento (${formatPercent(discount.percent)}%): -${formatMoney(discount.amount)}`);
       }
@@ -1508,6 +1626,69 @@
       preview.textContent = message;
       preview.classList.remove("empty-message");
       return { message, total, isEmpty: false };
+    }
+
+    function printLineText(quantity, size, type, fazLabel, price) {
+      const unit = quantity === 1 ? "impresión" : "impresiones";
+      return `${quantity} ${unit} ${size} ${type.label}${fazLabel} (${formatMoney(price)} c/u): ${formatMoney(quantity * price)}`;
+    }
+
+    function bindingLineTexts(bindings) {
+      return getGroupedBindings(bindings).map((binding) => {
+        const label = binding.quantity === 1 ? "1 Anillado" : `${binding.quantity} Anillados`;
+        return `${label} ${binding.label}: ${formatMoney(binding.total)}`;
+      });
+    }
+
+    function buildSummaryLines(lines) {
+      const text = lines.filter((line) => line.quantity > 0).map((line) =>
+        printLineText(line.quantity, line.size, line.type, fazLabel(state.fazByKey.get(`${line.size}-${line.type.id}`)), line.price));
+      return text.concat(bindingLineTexts(getAllBindings()));
+    }
+
+    // Detalle: un bloque por PDF (impresiones + su anillado), y después lo que se cargó a mano.
+    // Si alguien bajó a mano una cantidad que venía de un PDF, el detalle no cierra: devolvemos null.
+    function buildDetailLines(lines) {
+      const byKey = new Map(lines.map((line) => [`${line.size}-${line.type.id}`, line]));
+      const fromPdf = {};
+      const text = [];
+      state.pdfFiles.forEach((job) => {
+        const result = jobSheets(job);
+        if (result.error || !result.prints) return;
+        const line = byKey.get(jobTarget(job));
+        fromPdf[jobTarget(job)] = (fromPdf[jobTarget(job)] || 0) + result.prints;
+        let subtotal = result.prints * line.price;
+        text.push(job.name, printLineText(result.prints, line.size, line.type, fazLabel(new Set([job.mode])), line.price));
+        if (result.binding) {
+          const option = result.binding.option;
+          const quantity = result.binding.quantity;
+          text.push(`${quantity === 1 ? "1 Anillado" : `${quantity} Anillados`} ${option.label}: ${formatMoney(quantity * option.price)}`);
+          subtotal += quantity * option.price;
+        }
+        text.push(`Subtotal: ${formatMoney(subtotal)}`, "");
+      });
+      if (lines.some((line) => line.quantity < (fromPdf[`${line.size}-${line.type.id}`] || 0))) {
+        return { text: buildSummaryLines(lines), mismatch: true };
+      }
+      const others = lines
+        .map((line) => ({ line, rest: line.quantity - (fromPdf[`${line.size}-${line.type.id}`] || 0) }))
+        .filter((item) => item.rest > 0)
+        .map((item) => printLineText(item.rest, item.line.size, item.line.type, "", item.line.price))
+        .concat(bindingLineTexts(state.bindings));
+      if (others.length) text.push("Otros", ...others);
+      else if (text[text.length - 1] === "") text.pop();
+      return { text, mismatch: false };
+    }
+
+    function renderPreviewMode(detail) {
+      const box = $("#previewMode");
+      box.hidden = !state.pdfFiles.length;
+      box.querySelectorAll("[data-preview-mode]").forEach((button) => {
+        button.setAttribute("aria-checked", String((button.dataset.previewMode === "detail") === state.detailed));
+      });
+      const note = $("#previewModeNote");
+      note.hidden = !(detail && detail.mismatch);
+      note.textContent = "Cambiaste a mano una cantidad que venía de un PDF: el detalle no cierra, así que se muestra el resumen.";
     }
 
     // ---------- Copiar, limpiar e historial ----------
@@ -1542,7 +1723,9 @@
 
     function snapshot() {
       return {
-        duplexKeys: [...state.duplexKeys],
+        fazByKey: Object.fromEntries([...state.fazByKey].map(([key, modes]) => [key, [...modes]])),
+        pdfFiles: state.pdfFiles.map((job) => ({ ...job })),
+        detailed: state.detailed,
         quantities: Object.fromEntries(getLines().map((line) => [`${line.size}-${line.type.id}`, line.row.querySelector("[data-qty]").value])),
         bindings: state.bindings.map(({ type, quantity }) => ({ type, quantity })),
         discountAmount: $("#discountAmount").value
@@ -1606,7 +1789,8 @@
       state.bindings = [];
       state.pdfFiles = [];
       state.pdfApplied = new Set();
-      state.duplexKeys = new Set();
+      state.fazByKey = new Map();
+      state.detailed = false;
       renderBindings();
       renderPdfJobs();
       renderPdfResult();
@@ -1614,13 +1798,20 @@
 
     function reopen(entry) {
       clearForm();
+      // Los PDF se guardan sin el archivo: sólo nombre, páginas y cómo se imprimen.
+      state.pdfFiles = (entry.pdfFiles || []).map((job) => normalizeJob({ ...job, id: state.nextPdfId++ }));
+      state.detailed = Boolean(entry.detailed);
+      renderPdfJobs();
+      applyPdfJobs();
       Object.entries(entry.quantities || {}).forEach(([key, value]) => {
         const input = $(`#qty-${key}`);
         if (input) input.value = value;
       });
       state.bindings = (entry.bindings || []).map((binding) => ({ ...binding, id: state.nextBindingId++ }));
       $("#discountAmount").value = entry.discountAmount || "";
-      state.duplexKeys = new Set(entry.duplexKeys || []);
+      state.fazByKey = entry.fazByKey
+        ? new Map(Object.entries(entry.fazByKey).map(([key, modes]) => [key, new Set(modes)]))
+        : new Map((entry.duplexKeys || []).map((key) => [key, new Set(["duplex"])]));
       if (Object.entries(entry.quantities || {}).some(([key, value]) => key.startsWith("A3") && toNumber(value) > 0)) {
         $("#sizeA3").open = true;
       }
@@ -1633,12 +1824,42 @@
     // ---------- Presupuesto desde PDF ----------
     // Cada PDF cargado es un "trabajo": se elige cómo imprimirlo y sus impresiones se suman a esa línea.
     // Se cobra cada faz impresa: la doble faz no reduce lo cobrado, sólo las hojas (que definen el anillado).
+    // Plan lector: dos páginas por carilla y doble faz (cuadernillo A4 apaisado). Se cobra cada faz,
+    // que lleva dos páginas, así que las impresiones son la mitad de las páginas y las hojas un cuarto.
     const Pdf = window.PresupuestoPdf;
-    const TARGETS = Object.keys(SIZES).flatMap((size) => PRINT_TYPES.map((type) => ({ value: `${size}-${type.id}`, label: `${size} ${type.label}` })));
+    const TYPE_CHIPS = { bw: "B/N", color: "Color", chambril: "Especial", adhesive: "Adhesivo" };
+    const FAZ_MODES = [
+      { id: "simple", label: "Simple", message: "" },
+      { id: "duplex", label: "Doble faz", message: "doble faz" },
+      { id: "booklet", label: "Plan lector", message: "plan lector" }
+    ];
 
-    function targetLabel(value) {
-      const target = TARGETS.find((item) => item.value === value);
-      return target ? target.label : value;
+    function fazLabel(modes) {
+      const labels = FAZ_MODES.filter((mode) => mode.message && modes && modes.has(mode.id)).map((mode) => mode.message);
+      return labels.length ? ` ${labels.join(" y ")}` : "";
+    }
+
+    function jobTarget(job) {
+      return `${job.size}-${job.type}`;
+    }
+
+    function targetLabel(job) {
+      const type = PRINT_TYPES.find((item) => item.id === job.type);
+      return `${job.size} ${type ? type.label : job.type}`;
+    }
+
+    // Acepta trabajos guardados con el formato anterior (target "A4-bw" y duplex true/false).
+    function normalizeJob(job) {
+      const [size, type] = String(job.target || "").split("-");
+      return {
+        ...job,
+        size: job.size || (SIZES[size] ? size : "A4"),
+        type: job.type || (PRINT_TYPES.some((item) => item.id === type) ? type : "bw"),
+        mode: Pdf.normalizeMode(job.mode || job.duplex),
+        pagesMode: job.pagesMode || "all",
+        pagesText: job.pagesText || "",
+        bind: Boolean(job.bind)
+      };
     }
 
     function jobPages(job) {
@@ -1649,7 +1870,29 @@
 
     function jobSheets(job) {
       const { count, error } = jobPages(job);
-      return { pages: count, prints: error ? 0 : count, sheets: error ? 0 : Pdf.sheetsFor(count, job.duplex), error };
+      const sheets = error ? 0 : Pdf.sheetsFor(count, job.mode);
+      return {
+        pages: count,
+        prints: error ? 0 : Pdf.printsFor(count, job.mode),
+        sheets,
+        binding: job.bind && sheets ? Pdf.suggestBinding(sheets, BINDING_OPTIONS) : null,
+        error
+      };
+    }
+
+    function getAutoBindings() {
+      return state.pdfFiles.flatMap((job) => {
+        const { binding } = jobSheets(job);
+        return binding ? [{ jobId: job.id, jobName: job.name, type: binding.option.id, quantity: binding.quantity }] : [];
+      });
+    }
+
+    function segment(name, field, options, current, ariaLabel) {
+      return `
+        <div class="faz-switch" role="radiogroup" aria-label="${ariaLabel}">
+          ${options.map((option) => `<button type="button" role="radio" aria-checked="${option.id === current}" data-job-seg="${field}" data-value="${option.id}"${option.title ? ` title="${option.title}"` : ""}>${option.label}</button>`).join("")}
+        </div>
+      `;
     }
 
     function renderPdfJobs() {
@@ -1660,19 +1903,21 @@
             <small>${job.pageCount} ${job.pageCount === 1 ? "página" : "páginas"}</small>
             <button class="btn btn-delete" type="button" data-job-remove aria-label="Quitar ${escapeHtml(job.name)}">×</button>
           </div>
-          <div class="pdf-job-grid">
+          <div class="pdf-job-grid is-type">
             <div class="field">
-              <label for="jobTarget${job.id}">Imprimir como</label>
-              <select id="jobTarget${job.id}" data-job-field="target">
-                ${TARGETS.map((target) => `<option value="${target.value}" ${target.value === job.target ? "selected" : ""}>${target.label}</option>`).join("")}
-              </select>
+              <label>Tipo de impresión</label>
+              ${segment("type", "type", PRINT_TYPES.map((type) => ({ id: type.id, label: TYPE_CHIPS[type.id] || type.label, title: type.label })), job.type, `Tipo de impresión de ${escapeHtml(job.name)}`)}
             </div>
             <div class="field">
+              <label>Tamaño</label>
+              ${segment("size", "size", Object.keys(SIZES).map((size) => ({ id: size, label: size })), job.size, `Tamaño de ${escapeHtml(job.name)}`)}
+            </div>
+          </div>
+          <div class="pdf-job-grid is-faz">
+            <div class="field">
               <label>Faz</label>
-              <div class="faz-switch" role="radiogroup" aria-label="Faz de ${escapeHtml(job.name)}">
-                <button type="button" role="radio" aria-checked="${!job.duplex}" data-job-faz="simple">Simple</button>
-                <button type="button" role="radio" aria-checked="${job.duplex}" data-job-faz="doble">Doble</button>
-              </div>
+              ${segment("mode", "mode", FAZ_MODES, job.mode, `Faz de ${escapeHtml(job.name)}`)}
+              <span class="faz-hint" ${job.mode === "booklet" ? "" : "hidden"}>2 páginas por carilla y doble faz: cuadernillo ${job.size} apaisado.</span>
             </div>
             <div class="field">
               <label for="jobPages${job.id}">Páginas</label>
@@ -1685,37 +1930,73 @@
               <span class="pdf-job-error" data-job-error></span>
             </div>
           </div>
+          <label class="pdf-job-bind">
+            <input type="checkbox" data-job-bind ${job.bind ? "checked" : ""}>
+            Anillar este PDF
+            <small data-job-bind-note></small>
+          </label>
           <p class="pdf-job-result" data-job-result></p>
         </div>
       `).join("");
+    }
+
+    function linePrice(key) {
+      const input = $(`#price-${key}`);
+      return input ? toNumber(input.value) : 0;
+    }
+
+    // Texto de cada tarjeta de PDF (impresiones, hojas, anillado y costo). Se llama desde render()
+    // para que el costo siga a los precios aunque se cambien después.
+    function updateJobCards() {
+      state.pdfFiles.forEach((job) => {
+        const target = jobTarget(job);
+        const result = jobSheets(job);
+        const card = document.querySelector(`[data-job-id="${job.id}"]`);
+        if (!card) return;
+        card.querySelector("[data-job-error]").textContent = result.error || "";
+        const bindNote = card.querySelector("[data-job-bind-note]");
+        bindNote.textContent = !result.binding ? (job.bind ? "" : `${result.sheets} ${result.sheets === 1 ? "hoja" : "hojas"}`)
+          : result.binding.tooMany
+            ? `${result.sheets} hojas: ${result.binding.quantity} anillados ${result.binding.option.label}`
+            : `${result.binding.option.label} (hasta ${result.binding.option.maxSheets} hojas) · ${formatMoney(result.binding.option.price)}`;
+        const line = card.querySelector("[data-job-result]");
+        line.classList.toggle("is-error", Boolean(result.error));
+        if (result.error) {
+          line.textContent = "Corregí las páginas para calcular";
+          return;
+        }
+        const mode = FAZ_MODES.find((item) => item.id === job.mode);
+        const prints = `${result.prints} ${result.prints === 1 ? "impresión" : "impresiones"}`;
+        const sheets = `${result.sheets} ${result.sheets === 1 ? "hoja" : "hojas"}`;
+        const bindingCost = result.binding ? result.binding.quantity * result.binding.option.price : 0;
+        const cost = result.prints * linePrice(target) + bindingCost;
+        const oddNote = job.mode === "duplex" && result.pages % 2 === 1 ? " (la última sale de un solo lado)" : "";
+        line.textContent = `${result.pages} ${result.pages === 1 ? "página" : "páginas"} → ${prints} ${targetLabel(job)}${mode.message ? ` ${mode.message}, en ${sheets}` : ""}${oddNote} · ${formatMoney(cost)}${bindingCost ? " con anillado" : ""}`;
+      });
     }
 
     // Recalcula las impresiones de cada PDF y las vuelca en las cantidades de la línea elegida.
     function applyPdfJobs() {
       state.pdfApplied.forEach((key) => { const input = $(`#qty-${key}`); if (input) input.value = ""; });
       const totals = {};
-      const duplexKeys = new Set();
+      const fazByKey = new Map();
       state.pdfFiles.forEach((job) => {
+        const target = jobTarget(job);
         const result = jobSheets(job);
-        totals[job.target] = (totals[job.target] || 0) + result.prints;
-        if (job.duplex && result.prints > 0) duplexKeys.add(job.target);
-
-        const card = document.querySelector(`[data-job-id="${job.id}"]`);
-        if (!card) return;
-        card.querySelector("[data-job-error]").textContent = result.error || "";
-        const line = card.querySelector("[data-job-result]");
-        line.classList.toggle("is-error", Boolean(result.error));
-        line.textContent = result.error
-          ? "Corregí las páginas para calcular"
-          : `${result.pages} ${result.pages === 1 ? "página" : "páginas"} → ${result.prints} ${result.prints === 1 ? "impresión" : "impresiones"} ${targetLabel(job.target)}${job.duplex ? ` doble faz, en ${result.sheets} ${result.sheets === 1 ? "hoja" : "hojas"}` : ""}${job.duplex && result.pages % 2 === 1 ? " (la última sale de un solo lado)" : ""}`;
+        totals[target] = (totals[target] || 0) + result.prints;
+        if (result.prints > 0) {
+          if (!fazByKey.has(target)) fazByKey.set(target, new Set());
+          fazByKey.get(target).add(job.mode);
+        }
       });
       Object.entries(totals).forEach(([key, value]) => {
         const input = $(`#qty-${key}`);
         if (input) input.value = value || "";
       });
       state.pdfApplied = new Set(Object.keys(totals));
-      state.duplexKeys = duplexKeys;
+      state.fazByKey = fazByKey;
       if (Object.keys(totals).some((key) => key.startsWith("A3") && totals[key] > 0)) $("#sizeA3").open = true;
+      renderBindings();
       renderPdfResult();
       render();
     }
@@ -1727,20 +2008,37 @@
         box.innerHTML = `<strong>${escapeHtml(state.pdfBusy)}</strong><progress class="pdf-progress"></progress>`;
         return;
       }
-      const total = state.pdfFiles.reduce((sum, job) => sum + jobSheets(job).sheets, 0);
+      const jobs = state.pdfFiles;
+      const bound = jobs.filter((job) => job.bind).length;
+      const total = jobs.reduce((sum, job) => sum + jobSheets(job).sheets, 0);
       const suggestion = Pdf.suggestBinding(total, BINDING_OPTIONS);
-      if (!state.pdfFiles.length || !suggestion) {
+      if (!jobs.length || !suggestion) {
         box.hidden = true;
         box.innerHTML = "";
         return;
       }
       box.hidden = false;
+      if (bound) {
+        box.innerHTML = `
+          <div class="pdf-binding">
+            <span>Anillado automático en <b>${bound} de ${jobs.length}</b> ${jobs.length === 1 ? "PDF" : "PDFs"}: se ajusta solo si cambiás la faz o las páginas.</span>
+            <div class="pdf-binding-actions">
+              ${bound < jobs.length ? `<button class="btn btn-secondary" type="button" data-action="bind-each" data-value="1">Anillar todos</button>` : ""}
+              <button class="btn btn-ghost" type="button" data-action="bind-each" data-value="0">Quitar anillados por PDF</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
       box.innerHTML = `
         <div class="pdf-binding">
           <span>${suggestion.tooMany
             ? `Son ${total} hojas: no entran en un solo anillado (máx. ${suggestion.option.maxSheets}). Harían falta ${suggestion.quantity} de ${suggestion.option.label}.`
-            : `Para ${total} hojas alcanza un anillado <b>${suggestion.option.label}</b> (hasta ${suggestion.option.maxSheets} hojas).`}</span>
-          ${state.bindings.length ? "" : `<button class="btn btn-secondary" type="button" data-action="add-suggested-binding" data-binding-type="${suggestion.option.id}" data-binding-qty="${suggestion.quantity}">Agregar anillado</button>`}
+            : `Para ${total} hojas${jobs.length > 1 ? " juntas" : ""} alcanza un anillado <b>${suggestion.option.label}</b> (hasta ${suggestion.option.maxSheets} hojas).`}</span>
+          <div class="pdf-binding-actions">
+            ${state.bindings.length ? "" : `<button class="btn btn-secondary" type="button" data-action="add-suggested-binding" data-binding-type="${suggestion.option.id}" data-binding-qty="${suggestion.quantity}">${jobs.length > 1 ? "Un anillado para todo" : "Agregar anillado"}</button>`}
+            ${jobs.length > 1 ? `<button class="btn btn-secondary" type="button" data-action="bind-each" data-value="1">Un anillado por PDF</button>` : ""}
+          </div>
         </div>
       `;
     }
@@ -1757,7 +2055,7 @@
         renderPdfResult();
         try {
           const pageCount = await Pdf.countPages(item);
-          state.pdfFiles.push({ id: state.nextPdfId++, name: item.name, pageCount, target: "A4-bw", duplex: false, pagesMode: "all", pagesText: "" });
+          state.pdfFiles.push(normalizeJob({ id: state.nextPdfId++, name: item.name, pageCount }));
         } catch (error) {
           errors.push(error.message);
         }
@@ -1801,6 +2099,12 @@
     });
     pdfJobs.addEventListener("change", (event) => {
       const job = findJob(event.target);
+      if (job && event.target.matches("[data-job-bind]")) {
+        event.stopPropagation();
+        job.bind = event.target.checked;
+        applyPdfJobs();
+        return;
+      }
       const field = event.target.dataset.jobField;
       if (!job || !field) return;
       event.stopPropagation();
@@ -1815,12 +2119,15 @@
     pdfJobs.addEventListener("click", (event) => {
       const job = findJob(event.target);
       if (!job) return;
-      const faz = event.target.closest("[data-job-faz]");
-      if (faz) {
-        job.duplex = faz.dataset.jobFaz === "doble";
-        faz.parentElement.querySelectorAll("[data-job-faz]").forEach((button) => {
-          button.setAttribute("aria-checked", String(button === faz));
+      const seg = event.target.closest("[data-job-seg]");
+      if (seg) {
+        job[seg.dataset.jobSeg] = seg.dataset.value;
+        seg.parentElement.querySelectorAll("[data-job-seg]").forEach((button) => {
+          button.setAttribute("aria-checked", String(button === seg));
         });
+        const hint = seg.closest("[data-job-id]").querySelector(".faz-hint");
+        hint.hidden = job.mode !== "booklet";
+        hint.textContent = `2 páginas por carilla y doble faz: cuadernillo ${job.size} apaisado.`;
         applyPdfJobs();
       }
       if (event.target.closest("[data-job-remove]")) {
@@ -1838,6 +2145,19 @@
         renderPdfResult();
         render();
       }
+      const each = event.target.closest("[data-action='bind-each']");
+      if (each) {
+        state.pdfFiles.forEach((job) => { job.bind = each.dataset.value === "1"; });
+        renderPdfJobs();
+        applyPdfJobs();
+      }
+    });
+
+    $("#previewMode").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-preview-mode]");
+      if (!button) return;
+      state.detailed = button.dataset.previewMode === "detail";
+      render();
     });
 
     // ---------- Eventos ----------

@@ -28,10 +28,28 @@
     return { pages: [...pages].sort((a, b) => a - b), error: null };
   }
 
-  // Simple faz: una hoja por página. Doble faz: la mitad, redondeando hacia arriba.
-  function sheetsFor(pageCount, duplex) {
+  // Modos de faz: "simple" (una página por hoja), "duplex" (una página por faz)
+  // y "booklet" (plan lector: dos páginas por carilla, doble faz, A4 apaisado).
+  // También acepta true/false por compatibilidad (true = doble faz).
+  function normalizeMode(mode) {
+    if (mode === true) return "duplex";
+    if (mode === "duplex" || mode === "booklet") return mode;
+    return "simple";
+  }
+
+  // Impresiones que se cobran: cada faz impresa cuenta una.
+  // Plan lector pone dos páginas en cada faz, así que son la mitad.
+  function printsFor(pageCount, mode) {
     const count = Math.max(0, Number(pageCount) || 0);
-    return duplex ? Math.ceil(count / 2) : count;
+    return normalizeMode(mode) === "booklet" ? Math.ceil(count / 2) : count;
+  }
+
+  // Hojas físicas (definen el anillado). Simple: una por página. Doble faz: dos páginas
+  // por hoja. Plan lector: cuatro páginas por hoja (dos por carilla).
+  function sheetsFor(pageCount, mode) {
+    const count = Math.max(0, Number(pageCount) || 0);
+    const perSheet = { simple: 1, duplex: 2, booklet: 4 }[normalizeMode(mode)];
+    return Math.ceil(count / perSheet);
   }
 
   // Elige el anillado más chico donde entran las hojas. options: [{ id, maxSheets }].
@@ -79,5 +97,5 @@
     }
   }
 
-  global.PresupuestoPdf = { parsePageSelection, sheetsFor, suggestBinding, countPages };
+  global.PresupuestoPdf = { parsePageSelection, normalizeMode, printsFor, sheetsFor, suggestBinding, countPages };
 })(typeof window !== "undefined" ? window : globalThis);
