@@ -1765,3 +1765,33 @@ function createPdf() {
 function getCleanFileName(fallback) {
   return loadedFileName.replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-") || fallback;
 }
+
+// Imágenes que llegan desde Imprimir (src/shared/handoff.js guarda en IndexedDB, mismo origen).
+function takeHandoff(target) {
+  return new Promise((resolve) => {
+    if (!window.indexedDB) { resolve([]); return; }
+    const request = indexedDB.open("todocopias", 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("handoff")) request.result.createObjectStore("handoff", { keyPath: "id" });
+    };
+    request.onerror = () => resolve([]);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction("handoff", "readwrite");
+      const store = transaction.objectStore("handoff");
+      const all = store.getAll();
+      let records = [];
+      all.onsuccess = () => {
+        records = all.result.filter((record) => record.target === target);
+        records.forEach((record) => store.delete(record.id));
+      };
+      transaction.oncomplete = () => { db.close(); resolve(records); };
+      transaction.onerror = () => { db.close(); resolve([]); };
+    };
+  });
+}
+
+takeHandoff("autofigu").then((records) => {
+  const files = records.flatMap((record) => record.files.map((item) => new File([item.blob], item.name, { type: item.type })));
+  if (files.length) processSelectedFiles(files);
+});
