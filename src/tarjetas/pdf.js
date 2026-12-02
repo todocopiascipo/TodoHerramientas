@@ -1,36 +1,16 @@
 import {
-  PDFDocument, PDFName, degrees, rgb,
+  PDFDocument, degrees, rgb,
   pushGraphicsState, popGraphicsState, rectangle, clip, endPath
 } from 'pdf-lib';
 import { MATRIX, getSlot, getBackSlot, getPlacement, getCutLines, paginateDesigns, validateJob } from './layout.js';
+import { embedNormalizedPage } from '../shared/pdfPage.js';
 
 const PT = 72 / 25.4;
 
 async function embedAsset(document, asset) {
   if (asset.kind === 'pdf') {
     const source = await PDFDocument.load(asset.bytes);
-    const sourcePage = source.getPage(asset.pageIndex);
-    const crop = sourcePage.getCropBox();
-    if (!sourcePage.node.Contents()) {
-      sourcePage.drawRectangle({ ...crop, color: rgb(1, 1, 1) });
-    }
-    const angle = ((sourcePage.getRotation().angle % 360) + 360) % 360;
-    const unit = Number(sourcePage.node.get(PDFName.of('UserUnit'))?.asNumber?.() || 1);
-    const { x, y, width: w, height: h } = crop;
-    // Normalise /Rotate, nonzero CropBox origin and /UserUnit to match PDF.js.
-    const matrices = {
-      0: [unit, 0, 0, unit, -x * unit, -y * unit],
-      90: [0, -unit, unit, 0, -y * unit, (x + w) * unit],
-      180: [-unit, 0, 0, -unit, (x + w) * unit, (y + h) * unit],
-      270: [0, unit, -unit, 0, (y + h) * unit, -x * unit]
-    };
-    const embedded = await document.embedPage(sourcePage, {
-      left: x, bottom: y, right: x + w, top: y + h
-    }, matrices[angle]);
-    // drawPage's scale uses these dimensions; the form's matrix normalises its origin.
-    embedded.width = (angle % 180 ? h : w) * unit;
-    embedded.height = (angle % 180 ? w : h) * unit;
-    return embedded;
+    return embedNormalizedPage(document, source.getPage(asset.pageIndex));
   }
   return asset.kind === 'jpeg' ? document.embedJpg(asset.bytes) : document.embedPng(asset.bytes);
 }
