@@ -1,6 +1,6 @@
 # Todo Copias - Suite fusionada
 
-Web app local con nueve herramientas integradas:
+Web app local con diez herramientas integradas:
 
 - Presupuestos: calculadora para fotocopias, impresiones, papeles especiales y anillados.
 - Talonarios: numerador PDF ORIGINAL/COPIA para plantillas limpias.
@@ -10,6 +10,7 @@ Web app local con nueve herramientas integradas:
 - Inversor B/N Impresion: herramienta para invertir blanco y negro antes de imprimir.
 - TodoPedidos: armado de pedidos para proveedores con Excel opcional, precios estimados y listas guardadas.
 - TodoAutos V 1.1: generador de carteles A4 para vinilo rotulado con exportacion SVG/PNG transparente. El PNG exporta A4 a 150 DPI con metadata fisica para reducir peso.
+- Auto Póster: divide una imagen en 2, 4 o 6 hojas A4 o A3 (margen de 5 mm por lado) y genera un PDF para imprimir al 100% y armar un póster.
 - Contorno Silhouette: linea de corte con desplazamiento para hojas de stickers, lista para imprimir y cortar con Silhouette Studio.
 
 ## Requisitos
@@ -68,6 +69,19 @@ npm run build
 
 Las pruebas comprueban medidas, demasía, paginado, alineación doble faz, PDF A4, marcas solo en frente, preferencias de impresión y PDFs de entrada rotados.
 
+## Auto Póster
+
+Abrir **Auto Póster** desde Inicio o entrar a `/auto-poster`.
+
+1. Subir o arrastrar una imagen (también se puede pegar con Ctrl+V).
+2. Elegir la **hoja** (A4 o A3) y la **cantidad de hojas** (2, 4 o 6).
+3. Elegir la **disposición**: se calculan todas las combinaciones (por ejemplo 3 × 2 o 2 × 3, hojas verticales u horizontales) y se marca la que deja la imagen más grande. Se muestra el tamaño final de cada opción.
+4. Elegir el **encaje**: *Imagen completa* (puede sobrar blanco) o *Llenar las hojas* (recorta los bordes).
+5. Opcional: **superposición para pegar** (5, 10 o 15 mm) y número de hoja en el margen.
+6. **Descargar PDF**: una página por hoja, en orden de lectura.
+
+Cada hoja deja **5 mm sin imprimir por lado**: la imagen ocupa solo el área útil (A4: 200 × 287 mm, A3: 287 × 410 mm), así que el PDF se imprime al **100% / Tamaño real** sin que la impresora corte nada. Sin superposición, se recorta el margen blanco y se unen las hojas a tope; con superposición, cada hoja repite una franja de la siguiente (marcada con marquitas en el margen) para pegarlas encimadas. La página avisa si la imagen queda con menos de 150 DPI al tamaño final. La división está en `public/apps/auto-poster/poster.js` (probada en `tests/auto-poster.test.js`).
+
 ## Contorno Silhouette
 
 Abrir **Contorno Silhouette** desde Inicio o entrar a `/silhouette-corte`.
@@ -96,6 +110,7 @@ public/apps/inversor-bn-impresion
 public/apps/todopedidos
 public/apps/todoautos
 public/apps/silhouette-corte
+public/apps/auto-poster
 ```
 
 Las carpetas originales usadas como fuente no fueron modificadas.

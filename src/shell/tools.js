@@ -75,6 +75,17 @@ export const TOOLS = [
     src: '/apps/inversor-bn-impresion/index.html'
   },
   {
+    id: 'auto-poster',
+    path: '/auto-poster',
+    group: 'impresion',
+    icon: 'poster',
+    title: 'Auto Póster',
+    subtitle: 'Dividí una imagen en 2, 4 o 6 hojas A4 o A3 para armar un póster.',
+    description: 'Subí una imagen y dividila en 2, 4 o 6 hojas A4 o A3 con margen de 5 mm, lista para imprimir al 100% y pegar.',
+    keywords: 'poster afiche gigante mosaico dividir imagen hojas a4 a3 pegar ampliar',
+    src: '/apps/auto-poster/index.html'
+  },
+  {
     id: 'todoautos',
     path: '/todoautos',
     group: 'rotulacion',
