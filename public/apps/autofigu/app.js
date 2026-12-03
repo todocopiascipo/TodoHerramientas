@@ -50,6 +50,13 @@ const SETTINGS = {
   }
 };
 
+// Tamaños de hoja. A3 solo se ofrece en el módulo Personalizado; el resto trabaja siempre en A4.
+const PAPERS = {
+  a4: { width: 210, height: 297, label: "A4" },
+  a3: { width: 297, height: 420, label: "A3" }
+};
+const PAPER_STORAGE_KEY = "todocopias-autofigu-papel-personalizado";
+
 const PREVIEW_SCALE = 3;
 const imageInput = document.querySelector("#imageInput");
 const uploadZone = document.querySelector("#uploadZone");
@@ -71,6 +78,7 @@ const rotateLeftButton = document.querySelector("#rotateLeftButton");
 const rotateRightButton = document.querySelector("#rotateRightButton");
 const rotationValue = document.querySelector("#rotationValue");
 const imageList = document.querySelector("#imageList");
+const paperRadios = Array.from(document.querySelectorAll("input[name='paperSize']"));
 let photos = [];
 let selectedPhotoIndex = -1;
 let loadingPhotos = false;
@@ -85,8 +93,14 @@ const nextPageButton = document.querySelector("#nextPageButton");
 const cutMarksToggle = document.querySelector("#cutMarksToggle");
 const fitOptions = document.querySelector("#fitOptions");
 const fitToggleButton = document.querySelector("#fitToggleButton");
-const applyFitToAllToggle = document.querySelector("#applyFitToAllToggle");
-let globalPlacementMode = null;
+const applyRotationAllButton = document.querySelector("#applyRotationAllButton");
+const applyFitAllButton = document.querySelector("#applyFitAllButton");
+const undoButton = document.querySelector("#undoButton");
+
+// Historial para "Deshacer": cada entrada es una foto completa del estado editable.
+const HISTORY_LIMIT = 60;
+const undoHistory = [];
+const editingFields = new Set();
 const fitModeHelp = document.querySelector("#fitModeHelp");
 const cropOptions = document.querySelector("#cropOptions");
 const cropOptionsTitle = document.querySelector("#cropOptionsTitle");
@@ -121,12 +135,20 @@ let imageRotation = 0;
 let showCutMarks = true;
 let imagePlacementMode = "cover";
 let cropDragState = null;
+let personalizadoPaper = "a4";
+try {
+  if (localStorage.getItem(PAPER_STORAGE_KEY) === "a3") personalizadoPaper = "a3";
+} catch (error) {
+  // Sin almacenamiento disponible: se usa A4.
+}
 
+applyPaperSize();
 configurePreviewCanvas();
 updateModeUI();
 drawEmptyPreview();
 
 distributionSelect.addEventListener("change", () => {
+  pushHistory("la distribución");
   distributionMode = distributionSelect.value;
   previewPageIndex = 0;
   renderPhotoList();
@@ -138,11 +160,16 @@ nextPageButton.addEventListener("click", () => { previewPageIndex += 1; drawPrev
 imageInput.addEventListener("change", handleImageSelection);
 generateButton.addEventListener("click", generatePdf);
 fitToggleButton.addEventListener("click", toggleImagePlacementMode);
-applyFitToAllToggle.addEventListener("change", () => {
-  globalPlacementMode = applyFitToAllToggle.checked ? imagePlacementMode : null;
-  if (applyFitToAllToggle.checked) applyPlacementToAll();
-  updateModeUI();
-  loadedImage ? drawPreview() : drawEmptyPreview();
+applyRotationAllButton.addEventListener("click", applyRotationToAll);
+applyFitAllButton.addEventListener("click", applyFitToAll);
+undoButton.addEventListener("click", undo);
+document.addEventListener("keydown", (event) => {
+  const target = event.target;
+  const typing = target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z" && !typing) {
+    event.preventDefault();
+    undo();
+  }
 });
 uploadZone.addEventListener("dragenter", handleDragEnter);
 uploadZone.addEventListener("dragover", handleDragEnter);
@@ -153,6 +180,10 @@ cropEditorCanvas.addEventListener("pointermove", handleCropEditorPointerMove);
 cropEditorCanvas.addEventListener("pointerup", handleCropEditorPointerUp);
 cropEditorCanvas.addEventListener("pointercancel", handleCropEditorPointerUp);
 zoomSlider.addEventListener("input", handleZoomChange);
+zoomSlider.addEventListener("change", () => editingFields.delete("zoom"));
+[customWidthInput, customHeightInput, customMarginInput, customQuantityInput].forEach((input) => {
+  input.addEventListener("change", () => editingFields.delete(input.id));
+});
 [customWidthInput, customHeightInput, customMarginInput].forEach((input) => {
   input.addEventListener("input", handleCustomSizeChange);
 });
@@ -162,8 +193,26 @@ rotateLeftButton.addEventListener("click", () => rotateImage(-90));
 rotateRightButton.addEventListener("click", () => rotateImage(90));
 cutMarksToggle.addEventListener("change", handleCutMarksToggle);
 
+paperRadios.forEach((radio) => {
+  radio.addEventListener("change", () => {
+    if (!radio.checked) return;
+    pushHistory("el tamaño de hoja");
+    personalizadoPaper = radio.value === "a3" ? "a3" : "a4";
+    try {
+      localStorage.setItem(PAPER_STORAGE_KEY, personalizadoPaper);
+    } catch (error) {
+      // Se ignora si el navegador no deja guardar.
+    }
+    previewPageIndex = 0;
+    updateModeUI();
+    loadedImage ? drawPreview() : drawEmptyPreview();
+  });
+});
+
 modeTabs.forEach((tab) => {
   tab.addEventListener("click", () => {
+    if (tab.dataset.mode === activeMode) return;
+    pushHistory("el módulo");
     activeMode = tab.dataset.mode;
     previewPageIndex = 0;
     updateModeUI();
@@ -173,6 +222,7 @@ modeTabs.forEach((tab) => {
 
 cropButtons.forEach((button) => {
   button.addEventListener("click", () => {
+    pushHistory("el recorte");
     cropFocus = {
       x: Number(button.dataset.focusX),
       y: Number(button.dataset.focusY)
@@ -185,12 +235,34 @@ cropButtons.forEach((button) => {
   });
 });
 
+function getActivePaper() {
+  return activeMode === "personalizado" ? PAPERS[personalizadoPaper] : PAPERS.a4;
+}
+
+// Ajusta la medida de hoja según el módulo y el tamaño elegido. Todo el resto del código
+// (vista previa, distribución y PDF) toma la medida de SETTINGS.pageWidth / pageHeight.
+function applyPaperSize() {
+  const paper = getActivePaper();
+  const changed = SETTINGS.pageWidth !== paper.width || SETTINGS.pageHeight !== paper.height;
+  SETTINGS.pageWidth = paper.width;
+  SETTINGS.pageHeight = paper.height;
+  customWidthInput.max = String(paper.width - 10);
+  customHeightInput.max = String(paper.height - 10);
+  paperRadios.forEach((radio) => {
+    radio.checked = radio.value === personalizadoPaper;
+  });
+  if (changed) {
+    configurePreviewCanvas();
+  }
+}
+
 function configurePreviewCanvas() {
   previewCanvas.width = SETTINGS.pageWidth * PREVIEW_SCALE;
   previewCanvas.height = SETTINGS.pageHeight * PREVIEW_SCALE;
 }
 
 function updateModeUI() {
+  applyPaperSize();
   distributionHelp.textContent = distributionMode === "separate"
     ? "Cada foto llena una hoja con las copias del formato elegido."
     : activeMode === "figuritas"
@@ -211,6 +283,10 @@ function updateModeUI() {
   customHeightInput.disabled = autoCustomQuantity;
   customQuantityInput.value = String(customQuantity);
   rotationValue.textContent = `${imageRotation}°`;
+  const canApplyAll = photos.length > 1 && !!loadedImage;
+  applyRotationAllButton.disabled = !canApplyAll;
+  applyFitAllButton.disabled = !canApplyAll;
+  updateUndoButton();
   rotateLeftButton.disabled = rotateRightButton.disabled = !loadedImage;
   cropButtons.forEach((button) => button.classList.toggle("is-active", Number(button.dataset.focusX) === cropFocus.x && Number(button.dataset.focusY) === cropFocus.y));
   cutMarksToggle.checked = showCutMarks;
@@ -220,9 +296,9 @@ function updateModeUI() {
   cropOptionsHelp.textContent = getCropHelpText();
   fitToggleButton.classList.toggle("is-active", imagePlacementMode === "contain");
   fitToggleButton.setAttribute("aria-pressed", String(imagePlacementMode === "contain"));
-  fitModeHelp.textContent = imagePlacementMode === "contain"
+  fitModeHelp.textContent = (imagePlacementMode === "contain"
     ? "Modo actual: ajustar completa dentro del área útil."
-    : "Modo actual: recortar para llenar el área útil.";
+    : "Modo actual: recortar para llenar el área útil.");
   cropGrid.hidden = usesVisualCrop;
   cropEditor.hidden = !usesVisualCrop;
   zoomControl.hidden = !usesVisualCrop;
@@ -289,7 +365,7 @@ function getPreviewTitle() {
 
   if (activeMode === "personalizado") {
     const layout = calculatePersonalizadoLayout();
-    return `${layout.count} copias personalizadas`;
+    return `${layout.count} copias personalizadas en ${getActivePaper().label}`;
   }
 
   if (activeMode === "folletos") {
@@ -310,7 +386,7 @@ function getPaperSummary() {
 
   if (activeMode === "personalizado") {
     const layout = calculatePersonalizadoLayout();
-    return `${formatMm(layout.itemWidth)} x ${formatMm(layout.itemHeight)} mm, ${layout.columns} x ${layout.rows}`;
+    return `${getActivePaper().label} · ${formatMm(layout.itemWidth)} x ${formatMm(layout.itemHeight)} mm, ${layout.columns} x ${layout.rows}`;
   }
 
   if (activeMode === "folletos") {
@@ -331,7 +407,7 @@ function getReadyMessage() {
 
   if (activeMode === "personalizado") {
     const layout = calculatePersonalizadoLayout();
-    return `Modo personalizado listo: ${layout.count} copias de ${formatMm(layout.itemWidth)} x ${formatMm(layout.itemHeight)} mm.`;
+    return `Modo personalizado listo: ${layout.count} copias de ${formatMm(layout.itemWidth)} x ${formatMm(layout.itemHeight)} mm en hoja ${getActivePaper().label}.`;
   }
 
   if (activeMode === "folletos") {
@@ -420,7 +496,7 @@ function renderPhotoList() {
     remove.textContent = "×";
     remove.setAttribute("aria-label", `Quitar ${photo.name}`);
     remove.addEventListener("click", () => {
-      saveSelectedPhoto();
+      pushHistory("quitar una foto");
       const nextIndex = index < selectedPhotoIndex ? selectedPhotoIndex - 1 : Math.min(selectedPhotoIndex, photos.length - 2);
       photos.splice(index, 1);
       selectedPhotoIndex = -1;
@@ -439,6 +515,7 @@ function renderPhotoList() {
     quantity.disabled = distributionMode === "separate";
     quantity.setAttribute("aria-label", `Cantidad de copias de ${photo.name}`);
     quantity.addEventListener("change", () => {
+      pushHistory("las copias");
       photo.quantity = clamp(Math.round(Number(quantity.value) || 1), 1, 100);
       quantity.value = String(photo.quantity);
       updateModeUI();
@@ -462,7 +539,7 @@ function readPhoto(file) {
       const image = new Image();
       image.onerror = () => reject(new Error("Imagen inválida"));
       image.onload = () => resolve({ image, name: file.name, dataUrl: reader.result,
-        imageRotation: 0, cropFocus: { x: 0.5, y: 0.5 }, cropZoom: 1, imagePlacementMode: globalPlacementMode || "cover", quantity: 1 });
+        imageRotation: 0, cropFocus: { x: 0.5, y: 0.5 }, cropZoom: 1, imagePlacementMode: "cover", quantity: 1 });
       image.src = reader.result;
     };
     reader.readAsDataURL(file);
@@ -472,6 +549,7 @@ function readPhoto(file) {
 async function processSelectedFiles(fileList) {
   const files = Array.from(fileList);
   if (!files.length || loadingPhotos) return;
+  pushHistory("agregar fotos");
   loadingPhotos = true;
   generateButton.disabled = true;
   statusMessage.textContent = "Cargando fotos...";
@@ -489,34 +567,132 @@ async function processSelectedFiles(fileList) {
   }
 }
 
-function applyPlacementToAll() {
+// Copia la rotación de la foto seleccionada a todas las fotos cargadas.
+function applyRotationToAll() {
+  if (photos.length < 2) return;
+  pushHistory("aplicar la rotación a todas");
+  photos.forEach((photo, index) => {
+    if (index === selectedPhotoIndex || photo.imageRotation === imageRotation) return;
+    photo.imageRotation = imageRotation;
+    photo.cropFocus = { x: 0.5, y: 0.5 };
+  });
+  refreshAfterChange(`Rotación de ${imageRotation}° aplicada a las ${photos.length} fotos.`);
+}
+
+// Copia el ajuste (ajustar completa / recortar para llenar) de la foto seleccionada a todas.
+function applyFitToAll() {
+  if (photos.length < 2) return;
+  pushHistory("aplicar el ajuste a todas");
+  photos.forEach((photo) => { photo.imagePlacementMode = imagePlacementMode; });
+  const label = imagePlacementMode === "contain" ? "Ajuste completo" : "Recorte para llenar";
+  refreshAfterChange(`${label} aplicado a las ${photos.length} fotos.`);
+}
+
+function refreshAfterChange(message) {
+  renderPhotoList();
+  updateModeUI();
+  loadedImage ? drawPreview() : drawEmptyPreview();
+  if (message) statusMessage.textContent = message;
+}
+
+// ===================== Deshacer =====================
+function takeSnapshot(label) {
   saveSelectedPhoto();
-  globalPlacementMode = imagePlacementMode;
-  photos.forEach(photo => { photo.imagePlacementMode = imagePlacementMode; });
+  return {
+    label,
+    photos: photos.map((photo) => ({ ...photo, cropFocus: { ...photo.cropFocus } })),
+    selectedPhotoIndex,
+    activeMode,
+    distributionMode,
+    customSize: { ...customSize },
+    customQuantity,
+    autoCustomQuantity,
+    showCutMarks,
+    personalizadoPaper,
+    previewPageIndex
+  };
+}
+
+function pushHistory(label) {
+  undoHistory.push(takeSnapshot(label));
+  if (undoHistory.length > HISTORY_LIMIT) undoHistory.shift();
+  updateUndoButton();
+}
+
+// Para campos que cambian de a poco (números, zoom, arrastre): una sola entrada por edición.
+function pushHistoryOnce(key, label) {
+  if (editingFields.has(key)) return;
+  editingFields.add(key);
+  pushHistory(label);
+}
+
+function updateUndoButton() {
+  undoButton.disabled = undoHistory.length === 0;
+  undoButton.title = undoHistory.length
+    ? `Deshacer: ${undoHistory[undoHistory.length - 1].label} (Ctrl+Z)`
+    : "No hay cambios para deshacer";
+}
+
+function undo() {
+  if (!undoHistory.length || loadingPhotos) return;
+  const state = undoHistory.pop();
+  editingFields.clear();
+  cropDragState = null;
+  photos = state.photos.map((photo) => ({ ...photo, cropFocus: { ...photo.cropFocus } }));
+  activeMode = state.activeMode;
+  distributionMode = state.distributionMode;
+  distributionSelect.value = distributionMode;
+  customSize = { ...state.customSize };
+  customWidthInput.value = String(customSize.width);
+  customHeightInput.value = String(customSize.height);
+  customMarginInput.value = String(customSize.margin);
+  customQuantity = state.customQuantity;
+  autoCustomQuantity = state.autoCustomQuantity;
+  showCutMarks = state.showCutMarks;
+  personalizadoPaper = state.personalizadoPaper;
+  try {
+    localStorage.setItem(PAPER_STORAGE_KEY, personalizadoPaper);
+  } catch (error) {
+    // Se ignora si el navegador no deja guardar.
+  }
+  previewPageIndex = state.previewPageIndex;
+  selectedPhotoIndex = -1;
+  if (photos.length) {
+    selectPhoto(clamp(state.selectedPhotoIndex, 0, photos.length - 1));
+  } else {
+    resetApp();
+    renderPhotoList();
+    updateModeUI();
+  }
+  updateUndoButton();
+  statusMessage.textContent = `Se deshizo: ${state.label}.`;
 }
 
 function toggleImagePlacementMode() {
+  pushHistory("el ajuste de imagen");
   imagePlacementMode = imagePlacementMode === "cover" ? "contain" : "cover";
-  if (applyFitToAllToggle.checked) applyPlacementToAll();
-  else saveSelectedPhoto();
+  saveSelectedPhoto();
   updateModeUI();
   loadedImage ? drawPreview() : drawEmptyPreview();
 }
 
 function handleZoomChange(event) {
+  pushHistoryOnce("zoom", "el zoom");
   cropZoom = Number(event.target.value);
   zoomValue.textContent = `${Math.round(cropZoom * 100)}%`;
   drawCropEditor();
   loadedImage ? drawPreview() : drawEmptyPreview();
 }
 
-function handleCustomSizeChange() {
+function handleCustomSizeChange(event) {
+  pushHistoryOnce(event.target.id, "el tamaño de las copias");
   customSize = readCustomSize();
   updateModeUI();
   loadedImage ? drawPreview() : drawEmptyPreview();
 }
 
 function handleCustomQuantityChange() {
+  pushHistoryOnce(customQuantityInput.id, "la cantidad");
   customQuantity = clamp(Math.round(Number(customQuantityInput.value) || SETTINGS.personalizado.defaultQuantity), 1, 100);
   customQuantityInput.value = String(customQuantity);
   updateModeUI();
@@ -524,6 +700,7 @@ function handleCustomQuantityChange() {
 }
 
 function handleAutoQuantityToggle(event) {
+  pushHistory("la cantidad automática");
   autoCustomQuantity = event.target.checked;
   updateModeUI();
   loadedImage ? drawPreview() : drawEmptyPreview();
@@ -531,14 +708,17 @@ function handleAutoQuantityToggle(event) {
 
 function rotateImage(delta) {
   if (!loadedImage) return;
+  pushHistory("la rotación");
   imageRotation = (imageRotation + delta + 360) % 360;
   refreshRotatedImage();
   cropFocus = { x: 0.5, y: 0.5 };
+  saveSelectedPhoto();
   updateModeUI();
   loadedImage ? drawPreview() : drawEmptyPreview();
 }
 
 function handleCutMarksToggle(event) {
+  pushHistory("las marcas de corte");
   showCutMarks = event.target.checked;
   loadedImage ? drawPreview() : drawEmptyPreview();
 }
@@ -581,6 +761,7 @@ function handleCropEditorPointerDown(event) {
     return;
   }
 
+  pushHistory("el recorte");
   cropDragState = {
     pointerId: event.pointerId,
     startX: event.clientX,
@@ -1757,7 +1938,7 @@ function createPdf() {
   return new jsPDF({
     orientation: "portrait",
     unit: "mm",
-    format: "a4",
+    format: [SETTINGS.pageWidth, SETTINGS.pageHeight],
     compress: true
   });
 }
