@@ -76,9 +76,11 @@ Abrir **Contorno Silhouette** desde Inicio o entrar a `/silhouette-corte`.
 2. Indicar la **cantidad de figuras** de cada imagen, o dejarla vacía para que se detecten solas. Con una cantidad fija, las piezas más cercanas se agrupan hasta llegar a ese número (los adornos sueltos se unen a su figura con un puente).
 3. Ajustar el **ancho** de la hoja impresa (cm), el **desplazamiento** (mm) y el **suavizado** de la línea. En Ajustes avanzados: unir adornos, separación mínima entre cortes, tolerancia del fondo y unidades del DXF.
 4. Tocar **Procesar**. La barra de progreso muestra cada paso (fondo, separación de stickers, líneas de corte) y queda en verde al terminar. Si después se cambia algún ajuste, la barra pasa a naranja y hay que volver a procesar antes de descargar.
-5. Descargar el **PNG para Silhouette**.
+5. Elegir el formato de descarga: **Silhouette Studio** (PNG) o **Bladework** (`.bladework`), y descargar.
 
 El PNG es transparente por fuera de la línea de corte y tiene el borde blanco del sticker incluido. Silhouette Studio (también la edición Basic) auto-traza el borde de los PNG transparentes al abrirlos, así que la línea de corte queda pegada a la imagen: no hay que alinear ni escalar dos archivos. Si no aparecen las líneas de corte, activar una vez *Editar › Preferencias › Importar › PNG › Auto-trazado*. El PNG se exporta a 300 DPI como mínimo, con la resolución guardada para entrar al tamaño real; el nombre del archivo incluye la medida en mm para verificarla.
+
+**Bladework** ([bladework.app](https://bladework.app/)): se descarga un proyecto `.bladework` (el formato propio de Bladework, JSON) que se abre con *File › Open…*. Viene armado con el **mat estándar 12×12**, una **hoja A4** en la esquina superior izquierda del mat y **4 marcas de registro en L** a 10 mm del borde (los valores por defecto de Bladework). Cada sticker va como un grupo con su recorte de imagen y su línea de corte, así se puede mover sin perder el registro. Bladework no deja cortar si algún punto (incluidas las esquinas de cada imagen) cae en las zonas de las marcas, así que el diseño se ubica en la A4 respetando esa regla y, si hace falta, se achica lo justo; la herramienta avisa el porcentaje antes de descargar. La imagen va a su resolución original (máximo 300 DPI), porque en Bladework el corte es vectorial. Para imprimir: *Print page* al 100%.
 
 Opción avanzada: un ZIP con el corte en **DXF** (R12, mm o pulgadas), el PNG del mismo contorno exterior y un LEEME con las medidas, para alinearlos a mano con *Alinear › Centro + Medio*.
 

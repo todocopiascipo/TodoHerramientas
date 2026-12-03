@@ -70,6 +70,64 @@ function readUI() {
 }
 syncUI();
 
+// ===================== Formato de descarga =====================
+let FMT = 'png';
+try { if (localStorage.getItem('todocopias-silhouette-corte-fmt') === 'bladework') FMT = 'bladework'; } catch (e) {}
+document.querySelectorAll('input[name=fmt]').forEach(r => {
+  r.checked = r.value === FMT;
+  r.addEventListener('change', () => { FMT = r.value; try { localStorage.setItem('todocopias-silhouette-corte-fmt', FMT); } catch (e) {} refreshState(); });
+});
+// Contornos en mm relativos a la caja del diseño.
+function polysMm(R) { const b = R.box; return R.polys.map(p => p.map(([x, y]) => [(x - b.x0) * R.mmPerPx, (y - b.y0) * R.mmPerPx])); }
+// Un registro por sticker: caja en píxeles de la imagen (para recortar) y contorno + caja en mm.
+function stickersOf(R) {
+  const b = R.box, k = R.mmPerPx, mm = ([x, y]) => [(x - b.x0) * k, (y - b.y0) * k];
+  return R.polys.map(p => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of p) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+    const px = { x0: Math.floor(x0), y0: Math.floor(y0), x1: Math.ceil(x1), y1: Math.ceil(y1) };
+    const [bx0, by0] = mm([px.x0, px.y0]), [bx1, by1] = mm([px.x1, px.y1]);
+    return { src: p, px, poly: p.map(mm), box: { x0: bx0, y0: by0, x1: bx1, y1: by1 } };
+  });
+}
+// Recorte de un sticker: blanco dentro de su línea de corte, transparente afuera.
+function buildStickerCanvas(it, st, f) {
+  const R = it.result, b = st.px;
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round((b.x1 - b.x0) * f)); c.height = Math.max(1, Math.round((b.y1 - b.y0) * f));
+  const g = c.getContext('2d'), path = new Path2D();
+  st.src.forEach(([x, y], i) => { const X = (x - b.x0) * f, Y = (y - b.y0) * f; i ? path.lineTo(X, Y) : path.moveTo(X, Y); }); path.closePath();
+  g.fillStyle = '#ffffff'; g.fill(path); g.save(); g.clip(path);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(it.img, -b.x0 * f, -b.y0 * f, R.W * f, R.H * f); g.restore();
+  return c;
+}
+function boxMm(R) { const b = R.box; return { w: (b.x1 - b.x0) * R.mmPerPx, h: (b.y1 - b.y0) * R.mmPerPx }; }
+const pct = v => Math.round(v * 100);
+function bladeworkFitText(it) {
+  const R = it.result, { w, h } = boxMm(R), fit = window.Bladework.fitA4(stickersOf(R), w, h);
+  if (!fit) return { warn: true, text: 'Este diseño no entra en una A4 sin tapar las marcas de registro. Bajá el ancho de la imagen.' };
+  const cm = v => (v / 10).toFixed(1).replace('.', ',');
+  if (fit.scale > 0.995) return { warn: false, text: `Bladework: entra en la A4 a tamaño real (${cm(w)} × ${cm(h)} cm), centrado y sin tapar las marcas de registro.` };
+  return { warn: true, text: `Bladework: para no tapar las marcas de registro de la A4 se reduce al ${pct(fit.scale)}% (${cm(w * fit.scale)} × ${cm(h * fit.scale)} cm). Si preferís otro tamaño, cambiá el ancho y volvé a procesar.` };
+}
+async function bladeworkFor(it, onProgress = () => {}) {
+  await compute(it, (p, l) => onProgress(p * 0.6, l));
+  const R = it.result; if (!R.box) return null;
+  // En Bladework el corte es vectorial: la imagen va a su resolución original (máx. 300 dpi), sin agrandar.
+  const nat = 25.4 / R.mmPerPx, f = Math.min(nat, 300) / nat;
+  const list = stickersOf(R), toUrl = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+  for (let k = 0; k < list.length; k++) {
+    onProgress(0.62 + 0.33 * k / list.length, `Recortando sticker ${k + 1} de ${list.length}`);
+    const blob = await new Promise(r => buildStickerCanvas(it, list[k], f).toBlob(r, 'image/png'));
+    list[k].href = await toUrl(blob);
+  }
+  const { w, h } = boxMm(R);
+  const out = window.Bladework.build({ name: it.name, stickers: list, w, h });
+  if (!out) throw new Error('el diseño no entra en la A4 sin tapar las marcas; bajá el ancho');
+  onProgress(1, 'Proyecto listo');
+  return { name: it.name + '.bladework', data: new TextEncoder().encode(out.text), fit: out.fit };
+}
+
 // ===================== Progreso =====================
 const PROC_BTNS = [...document.querySelectorAll('.proc-btn')];
 let running = false;
@@ -89,6 +147,10 @@ function refreshState() {
   const ok = fresh(it) && !!it.result.box && !running;
   $('dlOne').disabled = !ok; $('dlDxf').disabled = !ok;
   $('dlAll').disabled = items.length < 2 || running;
+  $('dlOne').textContent = FMT === 'bladework' ? 'Descargar para Bladework' : 'Descargar PNG para Silhouette';
+  const bw = $('bwInfo');
+  if (FMT === 'bladework' && fresh(it) && it.result.box) { const t = bladeworkFitText(it); bw.textContent = t.text; bw.classList.toggle('warn-bw', t.warn); bw.hidden = false; }
+  else bw.hidden = true;
   [...$('queue').children].forEach((b, i) => { b.dataset.state = fresh(items[i]) ? 'done' : (items[i] && items[i].result ? 'stale' : ''); });
   if (running) return;
   if (!it) setProgress('idle', 0, 'Subí una imagen para empezar');
@@ -296,6 +358,11 @@ async function withBar(fn) {
 }
 $('dlOne').onclick = () => withBar(async bar => {
   const it = items[active]; if (!fresh(it)) return;
+  if (FMT === 'bladework') {
+    const f = await bladeworkFor(it, bar);
+    if (f) await saveBlob(f.name, new Blob([f.data], { type: 'application/vnd.bladework.project+json' }));
+    return;
+  }
   const f = await silPngFor(it, bar); if (f) await saveBlob(f.name, new Blob([f.data], { type: 'image/png' }));
 });
 $('dlDxf').onclick = () => withBar(async bar => {
@@ -307,13 +374,14 @@ $('dlAll').onclick = () => withBar(async bar => {
   const all = [], n = items.length;
   for (let i = 0; i < n; i++) {
     const t0 = performance.now(), wasFresh = fresh(items[i]);
-    const f = await silPngFor(items[i], (p, l) => bar((i + p) / n, `Imagen ${i + 1} de ${n} · ${l}`));
+    const step = (p, l) => bar((i + p) / n, `Imagen ${i + 1} de ${n} · ${l}`);
+    const f = FMT === 'bladework' ? await bladeworkFor(items[i], step) : await silPngFor(items[i], step);
     if (!wasFresh) items[i].secs = (performance.now() - t0) / 1000;
     if (f) all.push(f);
     if (items[i] === items[active]) draw(items[i]);
   }
   bar(1, 'Armando el ZIP');
-  await saveBlob('stickers_silhouette.zip', makeZip(all));
+  await saveBlob(FMT === 'bladework' ? 'stickers_bladework.zip' : 'stickers_silhouette.zip', makeZip(all));
 });
 
 // ===================== Eventos de ajustes =====================
