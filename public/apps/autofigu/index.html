@@ -71,6 +71,11 @@
             <output id="rotationValue" aria-live="polite">0°</output>
             <button id="rotateRightButton" type="button" title="Girar 90° a la derecha" aria-label="Girar 90 grados a la derecha" disabled>↷</button>
           </div>
+          <label class="check-option apply-all-option">
+            <input id="applyToAllToggle" type="checkbox">
+            Aplicar rotación y ajuste a todas las fotos
+          </label>
+          <p id="applyToAllHelp" class="option-note">Rotar y ajustar cambian solo la foto seleccionada.</p>
           <label class="check-option">
             <input id="cutMarksToggle" type="checkbox" checked>
             Mostrar marcas de corte
@@ -136,10 +141,6 @@
           <button id="fitToggleButton" class="secondary-button" type="button" aria-pressed="false">
             Ajustar imagen
           </button>
-          <label class="check-option">
-            <input id="applyFitToAllToggle" type="checkbox">
-            Aplicar a todas las fotos
-          </label>
           <p id="fitModeHelp" class="option-note">
             Modo actual: recortar para llenar el area util.
           </p>

@@ -93,8 +93,11 @@ const nextPageButton = document.querySelector("#nextPageButton");
 const cutMarksToggle = document.querySelector("#cutMarksToggle");
 const fitOptions = document.querySelector("#fitOptions");
 const fitToggleButton = document.querySelector("#fitToggleButton");
-const applyFitToAllToggle = document.querySelector("#applyFitToAllToggle");
-let globalPlacementMode = null;
+const applyToAllToggle = document.querySelector("#applyToAllToggle");
+const applyToAllHelp = document.querySelector("#applyToAllHelp");
+// Con "Aplicar a todas las fotos" activo, la rotación y el ajuste de la foto seleccionada
+// se copian a todas las fotos cargadas (y a las que se agreguen después).
+let applyToAll = false;
 const fitModeHelp = document.querySelector("#fitModeHelp");
 const cropOptions = document.querySelector("#cropOptions");
 const cropOptionsTitle = document.querySelector("#cropOptionsTitle");
@@ -153,11 +156,12 @@ nextPageButton.addEventListener("click", () => { previewPageIndex += 1; drawPrev
 imageInput.addEventListener("change", handleImageSelection);
 generateButton.addEventListener("click", generatePdf);
 fitToggleButton.addEventListener("click", toggleImagePlacementMode);
-applyFitToAllToggle.addEventListener("change", () => {
-  globalPlacementMode = applyFitToAllToggle.checked ? imagePlacementMode : null;
-  if (applyFitToAllToggle.checked) applyPlacementToAll();
+applyToAllToggle.addEventListener("change", () => {
+  applyToAll = applyToAllToggle.checked;
+  const count = applyToAll ? syncSettingsToAll() : 0;
   updateModeUI();
   loadedImage ? drawPreview() : drawEmptyPreview();
+  if (count > 1) statusMessage.textContent = `Rotación y ajuste de esta foto aplicados a las ${count} fotos.`;
 });
 uploadZone.addEventListener("dragenter", handleDragEnter);
 uploadZone.addEventListener("dragover", handleDragEnter);
@@ -263,6 +267,10 @@ function updateModeUI() {
   customHeightInput.disabled = autoCustomQuantity;
   customQuantityInput.value = String(customQuantity);
   rotationValue.textContent = `${imageRotation}°`;
+  applyToAllToggle.checked = applyToAll;
+  applyToAllHelp.textContent = applyToAll
+    ? "Rotar o ajustar cambia todas las fotos a la vez, también las que agregues después."
+    : "Rotar y ajustar cambian solo la foto seleccionada.";
   rotateLeftButton.disabled = rotateRightButton.disabled = !loadedImage;
   cropButtons.forEach((button) => button.classList.toggle("is-active", Number(button.dataset.focusX) === cropFocus.x && Number(button.dataset.focusY) === cropFocus.y));
   cutMarksToggle.checked = showCutMarks;
@@ -272,9 +280,9 @@ function updateModeUI() {
   cropOptionsHelp.textContent = getCropHelpText();
   fitToggleButton.classList.toggle("is-active", imagePlacementMode === "contain");
   fitToggleButton.setAttribute("aria-pressed", String(imagePlacementMode === "contain"));
-  fitModeHelp.textContent = imagePlacementMode === "contain"
+  fitModeHelp.textContent = (imagePlacementMode === "contain"
     ? "Modo actual: ajustar completa dentro del área útil."
-    : "Modo actual: recortar para llenar el área útil.";
+    : "Modo actual: recortar para llenar el área útil.") + (applyToAll ? " Se aplica a todas las fotos." : "");
   cropGrid.hidden = usesVisualCrop;
   cropEditor.hidden = !usesVisualCrop;
   zoomControl.hidden = !usesVisualCrop;
@@ -514,7 +522,8 @@ function readPhoto(file) {
       const image = new Image();
       image.onerror = () => reject(new Error("Imagen inválida"));
       image.onload = () => resolve({ image, name: file.name, dataUrl: reader.result,
-        imageRotation: 0, cropFocus: { x: 0.5, y: 0.5 }, cropZoom: 1, imagePlacementMode: globalPlacementMode || "cover", quantity: 1 });
+        imageRotation: applyToAll ? imageRotation : 0, cropFocus: { x: 0.5, y: 0.5 }, cropZoom: 1,
+        imagePlacementMode: applyToAll ? imagePlacementMode : "cover", quantity: 1 });
       image.src = reader.result;
     };
     reader.readAsDataURL(file);
@@ -541,18 +550,26 @@ async function processSelectedFiles(fileList) {
   }
 }
 
-function applyPlacementToAll() {
+// Copia la rotación y el ajuste de la foto seleccionada a todas las fotos. Devuelve cuántas hay.
+function syncSettingsToAll() {
   saveSelectedPhoto();
-  globalPlacementMode = imagePlacementMode;
-  photos.forEach(photo => { photo.imagePlacementMode = imagePlacementMode; });
+  photos.forEach((photo, index) => {
+    if (index === selectedPhotoIndex) return;
+    if (photo.imageRotation !== imageRotation) {
+      photo.imageRotation = imageRotation;
+      photo.cropFocus = { x: 0.5, y: 0.5 };
+    }
+    photo.imagePlacementMode = imagePlacementMode;
+  });
+  return photos.length;
 }
 
 function toggleImagePlacementMode() {
   imagePlacementMode = imagePlacementMode === "cover" ? "contain" : "cover";
-  if (applyFitToAllToggle.checked) applyPlacementToAll();
-  else saveSelectedPhoto();
+  const count = applyToAll ? syncSettingsToAll() : (saveSelectedPhoto(), 0);
   updateModeUI();
   loadedImage ? drawPreview() : drawEmptyPreview();
+  if (count > 1) statusMessage.textContent = `${imagePlacementMode === "contain" ? "Ajuste completo" : "Recorte para llenar"} aplicado a las ${count} fotos.`;
 }
 
 function handleZoomChange(event) {
@@ -586,8 +603,10 @@ function rotateImage(delta) {
   imageRotation = (imageRotation + delta + 360) % 360;
   refreshRotatedImage();
   cropFocus = { x: 0.5, y: 0.5 };
+  const count = applyToAll ? syncSettingsToAll() : (saveSelectedPhoto(), 0);
   updateModeUI();
   loadedImage ? drawPreview() : drawEmptyPreview();
+  if (count > 1) statusMessage.textContent = `Rotación de ${imageRotation}° aplicada a las ${count} fotos.`;
 }
 
 function handleCutMarksToggle(event) {
