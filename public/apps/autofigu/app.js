@@ -50,6 +50,13 @@ const SETTINGS = {
   }
 };
 
+// Tamaños de hoja. A3 solo se ofrece en el módulo Personalizado; el resto trabaja siempre en A4.
+const PAPERS = {
+  a4: { width: 210, height: 297, label: "A4" },
+  a3: { width: 297, height: 420, label: "A3" }
+};
+const PAPER_STORAGE_KEY = "todocopias-autofigu-papel-personalizado";
+
 const PREVIEW_SCALE = 3;
 const imageInput = document.querySelector("#imageInput");
 const uploadZone = document.querySelector("#uploadZone");
@@ -71,6 +78,7 @@ const rotateLeftButton = document.querySelector("#rotateLeftButton");
 const rotateRightButton = document.querySelector("#rotateRightButton");
 const rotationValue = document.querySelector("#rotationValue");
 const imageList = document.querySelector("#imageList");
+const paperRadios = Array.from(document.querySelectorAll("input[name='paperSize']"));
 let photos = [];
 let selectedPhotoIndex = -1;
 let loadingPhotos = false;
@@ -121,7 +129,14 @@ let imageRotation = 0;
 let showCutMarks = true;
 let imagePlacementMode = "cover";
 let cropDragState = null;
+let personalizadoPaper = "a4";
+try {
+  if (localStorage.getItem(PAPER_STORAGE_KEY) === "a3") personalizadoPaper = "a3";
+} catch (error) {
+  // Sin almacenamiento disponible: se usa A4.
+}
 
+applyPaperSize();
 configurePreviewCanvas();
 updateModeUI();
 drawEmptyPreview();
@@ -162,6 +177,21 @@ rotateLeftButton.addEventListener("click", () => rotateImage(-90));
 rotateRightButton.addEventListener("click", () => rotateImage(90));
 cutMarksToggle.addEventListener("change", handleCutMarksToggle);
 
+paperRadios.forEach((radio) => {
+  radio.addEventListener("change", () => {
+    if (!radio.checked) return;
+    personalizadoPaper = radio.value === "a3" ? "a3" : "a4";
+    try {
+      localStorage.setItem(PAPER_STORAGE_KEY, personalizadoPaper);
+    } catch (error) {
+      // Se ignora si el navegador no deja guardar.
+    }
+    previewPageIndex = 0;
+    updateModeUI();
+    loadedImage ? drawPreview() : drawEmptyPreview();
+  });
+});
+
 modeTabs.forEach((tab) => {
   tab.addEventListener("click", () => {
     activeMode = tab.dataset.mode;
@@ -185,12 +215,34 @@ cropButtons.forEach((button) => {
   });
 });
 
+function getActivePaper() {
+  return activeMode === "personalizado" ? PAPERS[personalizadoPaper] : PAPERS.a4;
+}
+
+// Ajusta la medida de hoja según el módulo y el tamaño elegido. Todo el resto del código
+// (vista previa, distribución y PDF) toma la medida de SETTINGS.pageWidth / pageHeight.
+function applyPaperSize() {
+  const paper = getActivePaper();
+  const changed = SETTINGS.pageWidth !== paper.width || SETTINGS.pageHeight !== paper.height;
+  SETTINGS.pageWidth = paper.width;
+  SETTINGS.pageHeight = paper.height;
+  customWidthInput.max = String(paper.width - 10);
+  customHeightInput.max = String(paper.height - 10);
+  paperRadios.forEach((radio) => {
+    radio.checked = radio.value === personalizadoPaper;
+  });
+  if (changed) {
+    configurePreviewCanvas();
+  }
+}
+
 function configurePreviewCanvas() {
   previewCanvas.width = SETTINGS.pageWidth * PREVIEW_SCALE;
   previewCanvas.height = SETTINGS.pageHeight * PREVIEW_SCALE;
 }
 
 function updateModeUI() {
+  applyPaperSize();
   distributionHelp.textContent = distributionMode === "separate"
     ? "Cada foto llena una hoja con las copias del formato elegido."
     : activeMode === "figuritas"
@@ -289,7 +341,7 @@ function getPreviewTitle() {
 
   if (activeMode === "personalizado") {
     const layout = calculatePersonalizadoLayout();
-    return `${layout.count} copias personalizadas`;
+    return `${layout.count} copias personalizadas en ${getActivePaper().label}`;
   }
 
   if (activeMode === "folletos") {
@@ -310,7 +362,7 @@ function getPaperSummary() {
 
   if (activeMode === "personalizado") {
     const layout = calculatePersonalizadoLayout();
-    return `${formatMm(layout.itemWidth)} x ${formatMm(layout.itemHeight)} mm, ${layout.columns} x ${layout.rows}`;
+    return `${getActivePaper().label} · ${formatMm(layout.itemWidth)} x ${formatMm(layout.itemHeight)} mm, ${layout.columns} x ${layout.rows}`;
   }
 
   if (activeMode === "folletos") {
@@ -331,7 +383,7 @@ function getReadyMessage() {
 
   if (activeMode === "personalizado") {
     const layout = calculatePersonalizadoLayout();
-    return `Modo personalizado listo: ${layout.count} copias de ${formatMm(layout.itemWidth)} x ${formatMm(layout.itemHeight)} mm.`;
+    return `Modo personalizado listo: ${layout.count} copias de ${formatMm(layout.itemWidth)} x ${formatMm(layout.itemHeight)} mm en hoja ${getActivePaper().label}.`;
   }
 
   if (activeMode === "folletos") {
@@ -1757,7 +1809,7 @@ function createPdf() {
   return new jsPDF({
     orientation: "portrait",
     unit: "mm",
-    format: "a4",
+    format: [SETTINGS.pageWidth, SETTINGS.pageHeight],
     compress: true
   });
 }

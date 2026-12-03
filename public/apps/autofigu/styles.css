@@ -571,3 +571,60 @@ h2 {
 .page-navigation { display: flex; justify-content: center; align-items: center; gap: 16px; margin-bottom: 12px; font-size: .85rem; }
 .page-navigation button { width: 44px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; }
 .page-navigation button:disabled { opacity: .4; cursor: default; }
+
+/* Tamaño de hoja (módulo Personalizado) */
+.paper-toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.paper-toggle-label {
+  grid-column: 1 / -1;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.paper-toggle label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px solid var(--line, #dbe3ef);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--muted, #64748b);
+  line-height: 1.25;
+}
+
+.paper-toggle label strong {
+  display: block;
+  font-size: 1rem;
+  color: var(--ink, #172033);
+}
+
+.paper-toggle input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--accent, #1e61a8);
+}
+
+.paper-toggle label:has(input:checked) {
+  border-color: var(--accent, #1e61a8);
+  background: var(--accent-soft, #e6f3ed);
+}
+
+.paper-toggle label:has(input:focus-visible) {
+  outline: 3px solid var(--accent, #1e61a8);
+  outline-offset: 2px;
+}
+
+.paper-toggle label span {
+  white-space: nowrap;
+}

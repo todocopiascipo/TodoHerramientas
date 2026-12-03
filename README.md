@@ -5,7 +5,7 @@ Web app local con nueve herramientas integradas:
 - Presupuestos: calculadora para fotocopias, impresiones, papeles especiales y anillados.
 - Talonarios: numerador PDF ORIGINAL/COPIA para plantillas limpias.
 - Presets de talonarios: configuraciones reutilizables para trabajos frecuentes.
-- AutoFigu: generador de laminas A4 para figuritas, fotos carnet y folletos. Incluye rotacion de imagen, cantidad automatica en personalizado y opcion para ocultar marcas de corte.
+- AutoFigu: generador de laminas A4 para figuritas, fotos carnet y folletos. Incluye rotacion de imagen, cantidad automatica en personalizado, hoja A4 o A3 en personalizado (en A3 entra el doble de copias; el PDF sale en 297 x 420 mm) y opcion para ocultar marcas de corte.
 - TARJETAS: matriz A4 de 10 tarjetas de 90 x 50 mm, simple o doble faz, con diseños de 95 x 55 mm, vista previa y marcas de corte solo en el frente.
 - Inversor B/N Impresion: herramienta para invertir blanco y negro antes de imprimir.
 - TodoPedidos: armado de pedidos para proveedores con Excel opcional, precios estimados y listas guardadas.

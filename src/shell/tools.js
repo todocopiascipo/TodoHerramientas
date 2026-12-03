@@ -58,9 +58,9 @@ export const TOOLS = [
     group: 'impresion',
     icon: 'images',
     title: 'AutoFigu',
-    subtitle: 'Figuritas, fotos carnet, personalizados y folletos A6/A5 en hoja A4.',
+    subtitle: 'Figuritas, fotos carnet, personalizados (A4 o A3) y folletos A6/A5.',
     description: 'Armá láminas A4 de figuritas, fotos carnet y folletos a partir de tus fotos.',
-    keywords: 'figurita foto carnet folleto lamina a6 a5',
+    keywords: 'figurita foto carnet folleto lamina a6 a5 a4 a3 personalizado copias',
     src: '/apps/autofigu/index.html'
   },
   {
