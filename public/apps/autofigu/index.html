@@ -35,8 +35,13 @@
     <div class="workspace">
       <section class="controls" aria-labelledby="settingsTitle">
         <div class="panel-heading">
-          <p class="eyebrow">Ajustes</p>
-          <h2 id="settingsTitle">Preparar imagen</h2>
+          <div>
+            <p class="eyebrow">Ajustes</p>
+            <h2 id="settingsTitle">Preparar imagen</h2>
+          </div>
+          <button id="undoButton" class="undo-button" type="button" title="Deshacer el último cambio (Ctrl+Z)" disabled>
+            <span aria-hidden="true">↶</span> Deshacer
+          </button>
         </div>
 
         <label id="uploadZone" class="upload-zone" for="imageInput">
@@ -71,11 +76,9 @@
             <output id="rotationValue" aria-live="polite">0°</output>
             <button id="rotateRightButton" type="button" title="Girar 90° a la derecha" aria-label="Girar 90 grados a la derecha" disabled>↷</button>
           </div>
-          <label class="check-option apply-all-option">
-            <input id="applyToAllToggle" type="checkbox">
-            Aplicar rotación y ajuste a todas las fotos
-          </label>
-          <p id="applyToAllHelp" class="option-note">Rotar y ajustar cambian solo la foto seleccionada.</p>
+          <button id="applyRotationAllButton" class="secondary-button apply-all-button" type="button" disabled>
+            Aplicar esta rotación a todas las fotos
+          </button>
           <label class="check-option">
             <input id="cutMarksToggle" type="checkbox" checked>
             Mostrar marcas de corte
@@ -140,6 +143,9 @@
         <div id="fitOptions" class="fit-options" hidden>
           <button id="fitToggleButton" class="secondary-button" type="button" aria-pressed="false">
             Ajustar imagen
+          </button>
+          <button id="applyFitAllButton" class="secondary-button apply-all-button" type="button" disabled>
+            Aplicar este ajuste a todas las fotos
           </button>
           <p id="fitModeHelp" class="option-note">
             Modo actual: recortar para llenar el area util.
