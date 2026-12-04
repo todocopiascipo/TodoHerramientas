@@ -86,6 +86,17 @@ export const TOOLS = [
     src: '/apps/auto-poster/index.html'
   },
   {
+    id: 'dni',
+    path: '/dni',
+    group: 'impresion',
+    icon: 'idcard',
+    title: 'DNI',
+    subtitle: 'Frente y dorso del DNI recortados en una sola hoja, a tamaño real.',
+    description: 'Subí fotos o un PDF del DNI: se detecta y endereza cada cara y quedan frente y dorso en una A4 a 8,56 × 5,4 cm.',
+    keywords: 'dni documento identidad frente dorso fotocopia recortar escanear tarjeta credencial carnet',
+    src: '/apps/dni/index.html'
+  },
+  {
     id: 'todoautos',
     path: '/todoautos',
     group: 'rotulacion',

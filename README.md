@@ -1,6 +1,6 @@
 # Todo Copias - Suite fusionada
 
-Web app local con diez herramientas integradas:
+Web app local con once herramientas integradas:
 
 - Presupuestos: calculadora para fotocopias, impresiones, papeles especiales y anillados.
 - Talonarios: numerador PDF ORIGINAL/COPIA para plantillas limpias.
@@ -11,6 +11,7 @@ Web app local con diez herramientas integradas:
 - TodoPedidos: armado de pedidos para proveedores con Excel opcional, precios estimados y listas guardadas.
 - TodoAutos V 1.1: generador de carteles A4 para vinilo rotulado con exportacion SVG/PNG transparente. El PNG exporta A4 a 150 DPI con metadata fisica para reducir peso.
 - Auto Póster: divide una imagen en 2, 4 o 6 hojas A4 o A3 (margen de 5 mm por lado) y genera un PDF para imprimir al 100% y armar un póster.
+- DNI: detecta y recorta frente y dorso del DNI desde dos fotos, una foto o escaneo con las dos caras, o un PDF con una cara por hoja, y los pone en una A4 a tamano real (85,6 x 54 mm).
 - Contorno Silhouette: linea de corte con desplazamiento para hojas de stickers, lista para imprimir y cortar con Silhouette Studio.
 
 ## Requisitos
@@ -82,6 +83,18 @@ Abrir **Auto Póster** desde Inicio o entrar a `/auto-poster`.
 
 Cada hoja deja **5 mm sin imprimir por lado**: la imagen ocupa solo el área útil (A4: 200 × 287 mm, A3: 287 × 410 mm), así que el PDF se imprime al **100% / Tamaño real** sin que la impresora corte nada. Sin superposición, se recorta el margen blanco y se unen las hojas a tope; con superposición, cada hoja repite una franja de la siguiente (marcada con marquitas en el margen) para pegarlas encimadas. La página avisa si la imagen queda con menos de 150 DPI al tamaño final. La división está en `public/apps/auto-poster/poster.js` (probada en `tests/auto-poster.test.js`).
 
+## DNI
+
+Abrir **DNI** desde Inicio o entrar a `/dni`.
+
+1. Subir o arrastrar los archivos (también se puede pegar con Ctrl+V). Sirven: **dos fotos** (frente y dorso, sacadas con el celular aunque estén torcidas o mal recortadas), **una foto o escaneo con las dos caras**, o un **PDF** con cada cara en una hoja completa. Se pueden subir juntos o de a uno.
+2. En cada foto o página se busca la tarjeta, se corrige la perspectiva y se recorta al borde. Las caras se ordenan como vienen (la primera es el frente); **Intercambiar frente y dorso** las da vuelta y **Tomar de** permite elegir otra.
+3. Si una cara muestra **Revisá el recorte** (o no quedó bien), **Ajustar recorte** abre un editor con las cuatro esquinas para arrastrar (con lupa), la vista del resultado y las opciones *Girar 90°*, *Volver al recorte automático* y *Usar la imagen completa*. **Girar 180°** corrige una cara que salió al revés.
+4. Elegir el tamaño (**DNI real 85,6 × 54 mm** o **9 × 5,7 cm**), la ubicación en la A4 (arriba, al centro o en fila) y los retoques: mejorar contraste, blanco y negro, esquinas redondeadas y línea fina de corte.
+5. **Descargar PDF** o **Imprimir**, siempre al 100% / tamaño real.
+
+La detección (máscara por diferencia con el fondo y por bordes, cuadrilátero ajustado a cada lado de la tarjeta y puntaje por proporción ISO ID-1) y el enderezado por homografía están en `public/apps/dni/detect.js`, probados en `tests/dni.test.js`. Cada cara se genera a 300 dpi. Los PDF se leen con pdf.js (hasta 8 páginas, a 200 dpi). Las fotos HEIC del iPhone no se pueden abrir en el navegador: hay que mandarlas como JPG.
+
 ## Contorno Silhouette
 
 Abrir **Contorno Silhouette** desde Inicio o entrar a `/silhouette-corte`.
@@ -111,6 +124,7 @@ public/apps/todopedidos
 public/apps/todoautos
 public/apps/silhouette-corte
 public/apps/auto-poster
+public/apps/dni
 ```
 
 Las carpetas originales usadas como fuente no fueron modificadas.

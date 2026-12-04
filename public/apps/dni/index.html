@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Recortá el frente y el dorso de un DNI desde fotos o un PDF y ponelos en una sola hoja A4, a tamaño real." />
+    <title>DNI | Frente y dorso en una hoja</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+    <script src="/apps/autofigu/jspdf.umd.min.js" defer></script>
+    <script src="detect.js" defer></script>
+    <script src="app.js" defer></script>
+    <script src="/apps/suite-embed.js"></script>
+    <link rel="stylesheet" href="/apps/suite-theme.css" />
+  </head>
+  <body>
+    <header class="tool-header">
+      <h1>DNI</h1>
+      <p>Subí las fotos o el PDF del DNI: se detecta y recorta cada cara, y quedan frente y dorso en una misma hoja A4, a tamaño real.</p>
+    </header>
+
+    <main class="layout">
+      <section class="panel" aria-label="Archivos y ajustes">
+        <div id="drop" class="drop" tabindex="0" role="button" aria-label="Elegir fotos o PDF del DNI">
+          <strong>Soltá las fotos o el PDF acá</strong>
+          <span>o hacé clic para elegirlos · frente y dorso por separado, las dos caras en una foto o un PDF escaneado · también podés pegar con Ctrl+V</span>
+          <input id="file" type="file" accept="image/*,application/pdf,.pdf" multiple hidden />
+        </div>
+        <ul id="files" class="files" aria-label="Archivos cargados"></ul>
+        <p id="fileInfo" class="note">Todavía no subiste ningún archivo.</p>
+        <button id="reset" class="link" type="button" hidden>Empezar con otro DNI</button>
+
+        <div class="slots">
+          <article class="slot" id="slot-front" aria-label="Frente">
+            <header><b>Frente</b><span class="flag" hidden></span></header>
+            <div class="thumb"><canvas hidden></canvas><span class="thumb-empty">Sin imagen</span></div>
+            <label class="mini-label">Tomar de <select class="pick"></select></label>
+            <div class="row">
+              <button type="button" class="ghost edit">Ajustar recorte</button>
+              <button type="button" class="ghost flip" title="Girar 180°">Girar 180°</button>
+            </div>
+          </article>
+          <article class="slot" id="slot-back" aria-label="Dorso">
+            <header><b>Dorso</b><span class="flag" hidden></span></header>
+            <div class="thumb"><canvas hidden></canvas><span class="thumb-empty">Sin imagen</span></div>
+            <label class="mini-label">Tomar de <select class="pick"></select></label>
+            <div class="row">
+              <button type="button" class="ghost edit">Ajustar recorte</button>
+              <button type="button" class="ghost flip" title="Girar 180°">Girar 180°</button>
+            </div>
+          </article>
+        </div>
+        <button id="swap" class="ghost wide" type="button">⇅ Intercambiar frente y dorso</button>
+
+        <fieldset class="field">
+          <legend>Tamaño de cada cara</legend>
+          <div class="seg seg-2">
+            <label><input type="radio" name="size" value="real" checked /><span><b>DNI real</b> 8,56 × 5,4 cm</span></label>
+            <label><input type="radio" name="size" value="big" /><span><b>Un poco más grande</b> 9 × 5,7 cm</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>Ubicación en la hoja</legend>
+          <div class="seg seg-3">
+            <label><input type="radio" name="arr" value="stack-top" checked /><span><b>Arriba</b> apiladas</span></label>
+            <label><input type="radio" name="arr" value="stack-center" /><span><b>Al centro</b> apiladas</span></label>
+            <label><input type="radio" name="arr" value="side" /><span><b>En fila</b> lado a lado</span></label>
+          </div>
+        </fieldset>
+
+        <label class="check"><input id="enhance" type="checkbox" checked /> Mejorar contraste</label>
+        <label class="check"><input id="gray" type="checkbox" /> Blanco y negro</label>
+        <label class="check"><input id="rounded" type="checkbox" checked /> Esquinas redondeadas (borra el fondo de las puntas)</label>
+        <label class="check"><input id="border" type="checkbox" /> Línea fina de corte alrededor</label>
+
+        <button id="generate" class="primary" type="button" disabled>Descargar PDF</button>
+        <button id="print" class="secondary" type="button" disabled>Imprimir</button>
+        <p id="status" class="status" role="status"></p>
+      </section>
+
+      <section class="preview-box" aria-label="Vista previa de la hoja">
+        <div class="preview">
+          <canvas id="view"></canvas>
+        </div>
+        <p class="note">Hoja A4. Imprimí al <b>100% / Tamaño real</b> para que cada cara salga a la medida elegida.</p>
+      </section>
+    </main>
+
+    <section class="howto">
+      <h2>Cómo usarlo</h2>
+      <ol>
+        <li>Subí <b>dos fotos</b> (frente y dorso), <b>una foto o un escaneo con las dos caras</b>, o un <b>PDF</b> con cada cara en una hoja. Podés subir todo junto o de a un archivo.</li>
+        <li>Cada cara se busca sola, se endereza (aunque la foto esté torcida o en perspectiva) y se recorta al borde de la tarjeta. Las caras se ordenan como vienen: la primera es el frente.</li>
+        <li>Si un recorte no quedó bien (aparece <b>Revisá el recorte</b>), tocá <b>Ajustar recorte</b> y mové las cuatro esquinas hasta las puntas de la tarjeta. Si salió al revés, usá <b>Girar 180°</b>.</li>
+        <li>Descargá el PDF o imprimilo directo, siempre al <b>100%</b>.</li>
+      </ol>
+      <p class="note">Todo se procesa en esta computadora: las imágenes del DNI no se suben a internet.</p>
+    </section>
+
+    <dialog id="editor" aria-label="Ajustar recorte">
+      <form method="dialog" class="editor">
+        <header class="editor-head">
+          <h2>Ajustar recorte · <span id="edTitle">Frente</span></h2>
+          <p class="note">Arrastrá los cuatro puntos hasta las esquinas de la tarjeta. El lado verde es el de <b>arriba</b>.</p>
+        </header>
+        <div class="editor-body">
+          <div class="editor-stage"><canvas id="edCanvas"></canvas></div>
+          <aside class="editor-side">
+            <span class="mini-label">Resultado</span>
+            <canvas id="edPreview" class="ed-preview"></canvas>
+            <button type="button" class="ghost" id="edRotate">Girar 90°</button>
+            <button type="button" class="ghost" id="edAuto">Volver al recorte automático</button>
+            <button type="button" class="ghost" id="edFull">Usar la imagen completa</button>
+          </aside>
+        </div>
+        <footer class="editor-foot">
+          <button value="cancel" class="ghost">Cancelar</button>
+          <button value="ok" id="edOk" class="primary inline">Aplicar</button>
+        </footer>
+      </form>
+    </dialog>
+  </body>
+</html>
