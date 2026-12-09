@@ -32,6 +32,16 @@ export const TOOLS = [
     fixedHeight: true
   },
   {
+    id: 'imprimir',
+    path: '/imprimir',
+    group: 'impresion',
+    icon: 'printer',
+    title: 'Imprimir',
+    subtitle: 'Elegí cómo imprimir el PDF del cliente y mirá cada hoja, frente y dorso, antes de mandarlo.',
+    description: 'Mostrador de impresión: presets listos, vista previa hoja por hoja, doble faz, plan lector y papeles especiales.',
+    keywords: 'imprimir impresion impresora pdf doble faz simple faz plan lector color blanco negro ilustracion adhesivo chambril mostrador'
+  },
+  {
     id: 'talonarios',
     path: '/talonarios',
     aliases: ['/presets-talonarios'],
