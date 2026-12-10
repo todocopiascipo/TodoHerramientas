@@ -422,6 +422,6 @@ var Core = (() => {
     return L.join('\r\n') + '\r\n';
   }
 
-  return { process, toDXF, backgroundMask, edt };
+  return { process, toDXF, backgroundMask, edt, boxBlur, marching, rdp, polyArea, fillHoles };
 })();
 if (typeof self !== 'undefined') self.Core = Core;
