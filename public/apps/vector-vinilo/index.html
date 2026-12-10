@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vectorizar para vinilo</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="../silhouette-corte/core.js" defer></script>
+    <script src="tracer.js" defer></script>
+    <script src="pdf-lib.min.js" defer></script>
+    <script src="app.js" defer></script>
+    <script src="/apps/suite-embed.js"></script>
+    <link rel="stylesheet" href="/apps/suite-theme.css" />
+  </head>
+  <body>
+<header class="band wrap tool-header" style="padding-bottom:8px">
+  <h1>Vectorizar para vinilo</h1>
+  <p>Subí una imagen y descargá un <b>SVG</b> listo para Illustrator: dibujo vectorizado, fondo quitado (opcional) y línea de corte <b>cian 100%</b> con desplazamiento exterior.</p>
+</header>
+
+<main class="band wrap main" style="padding-top:12px">
+  <section class="panel" aria-label="Ajustes">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Elegir imagen">
+      <strong>Soltá una imagen acá</strong>
+      <span>o hacé clic para elegir · JPG, PNG, WEBP · también podés pegar con Ctrl+V</span>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+
+    <div class="field">
+      <label for="width">Ancho final <output id="widthO"></output></label>
+      <input type="number" id="width" min="1" max="300" step="0.5" value="10">
+      <small>En cm. Ancho de la imagen completa una vez impresa.</small>
+    </div>
+    <label class="check"><input type="checkbox" id="removeBg" checked> Quitar el fondo</label>
+    <small class="hint">Borra el fondo blanco o transparente que toca los bordes.</small>
+
+    <div class="field">
+      <label for="art">Dibujo</label>
+      <select id="art">
+        <option value="vector">Vectorizar en colores planos</option>
+        <option value="image">Incrustar la imagen original (PNG)</option>
+      </select>
+    </div>
+    <div class="field vec-only">
+      <label for="colors">Colores <output id="colorsO"></output></label>
+      <input type="range" id="colors" min="2" max="32" step="1" value="10">
+      <small>Para ilustraciones y logos: 4 a 12. Más colores = más detalle y archivo más pesado.</small>
+    </div>
+    <div class="field vec-only">
+      <label for="smooth">Suavizado <output id="smoothO"></output></label>
+      <input type="range" id="smooth" min="0" max="1" step="0.05" value="0.5">
+      <small>Más alto = curvas más limpias y menos nodos.</small>
+    </div>
+
+    <div class="field">
+      <label for="cut">Línea de corte</label>
+      <select id="cut">
+        <option value="figure">Siguiendo la silueta</option>
+        <option value="rect">Rectángulo redondeado</option>
+        <option value="none">Sin línea de corte</option>
+      </select>
+    </div>
+    <div class="field cut-only">
+      <label for="offset">Desplazamiento exterior <output id="offsetO"></output></label>
+      <input type="range" id="offset" min="0" max="10" step="0.25" value="2">
+      <small>Distancia entre el dibujo y la línea de corte.</small>
+    </div>
+    <div class="row2 cut-only">
+      <div class="field">
+        <label for="stroke">Grosor (pt)</label>
+        <input type="number" id="stroke" min="0.05" max="5" step="0.05" value="0.25">
+      </div>
+      <div class="field">
+        <label for="detail">Detalle</label>
+        <select id="detail"><option value="900">Rápido</option><option value="1400">Normal</option><option value="2000">Alto</option></select>
+      </div>
+    </div>
+    <label class="check cut-only"><input type="checkbox" id="whiteBase" checked> Base blanca hasta el corte</label>
+    <label class="check fig-only"><input type="checkbox" id="single" checked> Un solo contorno (une las partes)</label>
+
+    <details>
+      <summary>Ajustes avanzados</summary>
+      <div class="field">
+        <label for="tol">Tolerancia del fondo <output id="tolO"></output></label>
+        <input type="range" id="tol" min="5" max="120" step="1" value="40">
+        <small>Subila si quedan restos de fondo grisáceo; bajala si se "come" partes blancas del dibujo.</small>
+      </div>
+      <div class="field">
+        <label for="join">Unir partes cercanas <output id="joinO"></output></label>
+        <input type="range" id="join" min="0" max="8" step="0.25" value="3">
+        <small>Piezas sueltas a esta distancia quedan dentro del mismo corte.</small>
+      </div>
+      <div class="field">
+        <label for="speckle">Ignorar manchas menores a <output id="speckleO"></output></label>
+        <input type="range" id="speckle" min="0.1" max="3" step="0.1" value="0.4">
+        <small>Elimina puntitos sueltos del vectorizado.</small>
+      </div>
+      <button class="ghost" id="reset" style="margin-top:14px;width:100%">Restablecer valores</button>
+    </details>
+    <button class="primary proc-btn panel-proc" disabled>Procesar</button>
+  </section>
+
+  <section class="mat-box" aria-label="Vista previa">
+    <div class="mat" id="mat">
+      <div class="empty" id="empty"><b>Todavía no hay imagen</b>Subí una imagen y tocá <b style="display:inline;font-size:inherit">Procesar</b> para ver el vector con la línea de corte cian.</div>
+      <img id="view" alt="Vista previa del SVG" hidden>
+    </div>
+    <div class="procbox">
+      <button class="primary proc-btn" id="process" disabled>Procesar</button>
+      <div class="progress" id="prog" data-state="idle">
+        <div class="prog-top"><span id="progLabel">Subí una imagen para empezar</span><span id="progPct"></span></div>
+        <div class="prog-track" id="progTrack" role="progressbar" aria-label="Progreso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="prog-bar" id="progBar"></div></div>
+      </div>
+    </div>
+    <div class="legend"><span><i></i>línea de corte cian 100%</span><label class="check" style="margin:0;min-height:0;font-weight:600"><input type="checkbox" id="onlyCut"> Ver solo el corte</label></div>
+    <div class="warn" id="warn"></div>
+    <div class="stats">
+      <div class="stat">Documento<b id="sSize">–</b></div>
+      <div class="stat">Colores<b id="sColors">–</b></div>
+      <div class="stat">Nodos<b id="sNodes">–</b></div>
+      <div class="actions">
+        <button class="ghost" id="dlPdf" disabled>PDF CMYK</button>
+        <button class="success" id="dlSvg" disabled>Descargar SVG</button>
+      </div>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+  </section>
+</main>
+
+<section class="band wrap" style="padding-top:0">
+  <h2>Cómo seguir en Illustrator</h2>
+  <ol class="steps">
+    <li>Abrí el SVG con <b>Archivo › Abrir</b>. Mide lo que dice "Documento" (el nombre del archivo también lleva la medida). Adentro hay tres grupos: <b>BLANCO</b> (base hasta el corte), <b>ARTE</b> (el dibujo) y <b>CORTE</b> (la línea).</li>
+    <li>El SVG guarda colores en RGB: la línea va en <b>#00AEEF</b>, el equivalente de cian puro. Con el documento en CMYK (<b>Archivo › Modo de color del documento › CMYK</b>), seleccioná la línea, usá <b>Seleccionar › Igual › Color de trazo</b> y fijala en <b>C100 M0 Y0 K0</b> (o en la muestra de corte de tu RIP).</li>
+    <li>Si preferís no tocar colores, descargá el <b>PDF CMYK</b>: la línea ya viene en C100 exacto y 0,25 pt. El dibujo se convierte a CMYK de forma simple; revisá los colores antes de imprimir.</li>
+    <li>Pasá la línea de corte a su propia capa, revisá que el trazo no tenga relleno y mandá a imprimir y cortar.</li>
+  </ol>
+</section>
+  </body>
+</html>

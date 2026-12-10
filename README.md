@@ -1,6 +1,6 @@
 # Todo Copias - Suite fusionada
 
-Web app local con once herramientas integradas:
+Web app local con doce herramientas integradas:
 
 - Presupuestos: calculadora para fotocopias, impresiones, papeles especiales y anillados.
 - Talonarios: numerador PDF ORIGINAL/COPIA para plantillas limpias.
@@ -13,6 +13,7 @@ Web app local con once herramientas integradas:
 - Auto Póster: divide una imagen en 2, 4 o 6 hojas A4 o A3 (margen de 5 mm por lado) y genera un PDF para imprimir al 100% y armar un póster.
 - DNI: detecta y recorta frente y dorso del DNI desde dos fotos, una foto o escaneo con las dos caras, o un PDF con una cara por hoja, y los pone en una A4 a tamano real (85,6 x 54 mm).
 - Contorno Silhouette: linea de corte con desplazamiento para hojas de stickers, lista para imprimir y cortar con Silhouette Studio.
+- Vectorizar para vinilo: imagen a SVG (colores planos o imagen incrustada) con fondo quitado opcional y linea de corte cian 100% de 0,25 pt con desplazamiento, lista para Illustrator. Tambien exporta PDF CMYK.
 
 ## Requisitos
 
@@ -113,6 +114,20 @@ Opción avanzada: un ZIP con el corte en **DXF** (R12, mm o pulgadas), el PNG de
 
 Todo se procesa en el navegador; el cálculo pesado corre en un Web Worker (`public/apps/silhouette-corte/worker.js`) sobre el núcleo `core.js`.
 
+## Vectorizar para vinilo
+
+Abrir **Vectorizar para vinilo** desde Inicio o entrar a `/vector-vinilo`.
+
+1. Subir una imagen (JPG, PNG o WebP; también arrastrar o pegar con Ctrl+V).
+2. Indicar el **ancho final** en cm y si se **quita el fondo** (blanco o transparente que toca los bordes).
+3. Elegir el **dibujo**: *Vectorizar en colores planos* (cantidad de colores y suavizado) o *Incrustar la imagen original* (PNG de hasta 4000 px, con el fondo transparente si se quitó).
+4. Elegir la **línea de corte**: siguiendo la silueta (con "Un solo contorno" une las partes sueltas con un puente), rectángulo redondeado o sin corte. Ajustar el **desplazamiento exterior** (mm) y el **grosor** (0,25 pt por defecto).
+5. Tocar **Procesar** y descargar el **SVG** (o el **PDF CMYK**).
+
+El SVG usa 1 unidad = 1 pt (como lo interpreta Illustrator), así que el documento abre a tamaño real y el trazo mide exactamente lo indicado. Trae tres grupos: `BLANCO` (base blanca hasta el corte, opcional), `ARTE` y `CORTE`. Como SVG solo guarda RGB, la línea va en `#00AEEF` (equivalente de C100); en Illustrator, con el documento en CMYK, seleccionar *Igual › Color de trazo* y fijarla en C100 M0 Y0 K0. El PDF CMYK ya trae la línea en C100 exacto; el dibujo se convierte a CMYK de forma simple.
+
+Las capas de color se apilan de claro a oscuro y cada una cubre también lo que pintan las de arriba, así no quedan rendijas blancas entre colores. El fondo y la línea de corte usan el mismo núcleo que Contorno Silhouette (`public/apps/silhouette-corte/core.js`); el vectorizado está en `public/apps/vector-vinilo/tracer.js` y corre en un Web Worker.
+
 ## Apps fusionadas
 
 Las aplicaciones agregadas quedaron copiadas dentro de:
@@ -125,6 +140,7 @@ public/apps/todoautos
 public/apps/silhouette-corte
 public/apps/auto-poster
 public/apps/dni
+public/apps/vector-vinilo
 ```
 
 Las carpetas originales usadas como fuente no fueron modificadas.

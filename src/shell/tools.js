@@ -117,6 +117,17 @@ export const TOOLS = [
     description: 'Quitá el fondo, separá cada sticker y generá la línea de corte con desplazamiento en un PNG que Silhouette traza solo.',
     keywords: 'sticker plotter silhouette cameo corte contorno offset desplazamiento dxf print and cut pegatina',
     src: '/apps/silhouette-corte/index.html'
+  },
+  {
+    id: 'vector-vinilo',
+    path: '/vector-vinilo',
+    group: 'rotulacion',
+    icon: 'vector',
+    title: 'Vectorizar para vinilo',
+    subtitle: 'Imagen a SVG con fondo quitado y línea de corte cian 100% para Illustrator.',
+    description: 'Vectorizá una imagen en colores planos, quitá el fondo y agregá un contorno cian de 0,25 pt con desplazamiento, listo para Illustrator.',
+    keywords: 'vector vectorizar svg illustrator ai trazar calco contorno corte cian cutcontour vinilo rotulado offset desplazamiento sticker fondo pdf cmyk',
+    src: '/apps/vector-vinilo/index.html'
   }
 ];
 
