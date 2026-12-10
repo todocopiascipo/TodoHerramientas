@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Generador de láminas A4 para figuritas, fotos carnet y folletos A6/A5.">
-  <title>AutoFigu | Generador A4</title>
+  <meta name="description" content="Generador de láminas A4 para figuritas, fotos carnet y folletos A6/A5, y copias personalizadas en A4 o A3.">
+  <title>AutoFigu | Generador A4 y A3</title>
   <link rel="stylesheet" href="styles.css">
   <script src="/apps/suite-embed.js"></script>
   <link rel="stylesheet" href="/apps/suite-theme.css">
@@ -35,8 +35,13 @@
     <div class="workspace">
       <section class="controls" aria-labelledby="settingsTitle">
         <div class="panel-heading">
-          <p class="eyebrow">Ajustes</p>
-          <h2 id="settingsTitle">Preparar imagen</h2>
+          <div>
+            <p class="eyebrow">Ajustes</p>
+            <h2 id="settingsTitle">Preparar imagen</h2>
+          </div>
+          <button id="undoButton" class="undo-button" type="button" title="Deshacer el último cambio (Ctrl+Z)" disabled>
+            <span aria-hidden="true">↶</span> Deshacer
+          </button>
         </div>
 
         <label id="uploadZone" class="upload-zone" for="imageInput">
@@ -71,6 +76,9 @@
             <output id="rotationValue" aria-live="polite">0°</output>
             <button id="rotateRightButton" type="button" title="Girar 90° a la derecha" aria-label="Girar 90 grados a la derecha" disabled>↷</button>
           </div>
+          <button id="applyRotationAllButton" class="secondary-button apply-all-button" type="button" disabled>
+            Aplicar esta rotación a todas las fotos
+          </button>
           <label class="check-option">
             <input id="cutMarksToggle" type="checkbox" checked>
             Mostrar marcas de corte
@@ -81,6 +89,17 @@
           <div class="option-heading">
             <strong>Tamaño personalizado</strong>
             <span>Definí el tamaño final de cada copia. La hoja calcula filas, columnas y espacios automáticamente.</span>
+          </div>
+          <div class="paper-toggle" role="radiogroup" aria-label="Tamaño de hoja">
+            <span class="paper-toggle-label">Hoja</span>
+            <label>
+              <input type="radio" name="paperSize" value="a4" checked>
+              <span><strong>A4</strong> 210 x 297</span>
+            </label>
+            <label>
+              <input type="radio" name="paperSize" value="a3">
+              <span><strong>A3</strong> 297 x 420</span>
+            </label>
           </div>
           <label class="check-option">
             <input id="autoQuantityToggle" type="checkbox">
@@ -125,10 +144,9 @@
           <button id="fitToggleButton" class="secondary-button" type="button" aria-pressed="false">
             Ajustar imagen
           </button>
-          <label class="check-option">
-            <input id="applyFitToAllToggle" type="checkbox">
-            Aplicar a todas las fotos
-          </label>
+          <button id="applyFitAllButton" class="secondary-button apply-all-button" type="button" disabled>
+            Aplicar este ajuste a todas las fotos
+          </button>
           <p id="fitModeHelp" class="option-note">
             Modo actual: recortar para llenar el area util.
           </p>
@@ -184,7 +202,7 @@
           <button id="nextPageButton" type="button" aria-label="Hoja siguiente">→</button>
         </div>
         <div class="paper-frame">
-          <canvas id="previewCanvas" aria-label="Vista previa de la composición A4"></canvas>
+          <canvas id="previewCanvas" aria-label="Vista previa de la composición"></canvas>
         </div>
       </section>
     </div>

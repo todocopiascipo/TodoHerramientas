@@ -7,6 +7,8 @@ const PATHS = {
   cart: <><path d="M3 4h2l2.2 10.5h10.6L20 7H6.2" /><circle cx="9" cy="19" r="1.4" /><circle cx="17" cy="19" r="1.4" /></>,
   receipt: <><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,
   cards: <><rect x="3" y="6" width="14" height="9" rx="1.5" /><path d="M7 18h12.5a1.5 1.5 0 0 0 1.5-1.5V9" /><path d="M6 9.5h5" /></>,
+  poster: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M12 3v18M3 12h18" /><path d="m6.5 16.5 2.5-2.5 2 2" /></>,
+  idcard: <><rect x="2.5" y="5" width="19" height="14" rx="2" /><circle cx="8" cy="11" r="2" /><path d="M5 16c.6-1.5 1.7-2.2 3-2.2s2.4.7 3 2.2" /><path d="M14 10h4.5M14 13.5h3" /></>,
   images: <><rect x="3" y="5" width="15" height="13" rx="2" /><circle cx="8" cy="10" r="1.5" /><path d="m3.5 16 4.5-4 4 3.5 2.5-2 3.5 3" /><path d="M21 8v11a2 2 0 0 1-2 2H7" /></>,
   contrast: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" /></>,
   scissors: <><circle cx="6.5" cy="7" r="2.5" /><circle cx="6.5" cy="17" r="2.5" /><path d="M8.6 8.4 20 17M8.6 15.6 20 7" /></>,

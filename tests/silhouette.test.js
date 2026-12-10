@@ -62,3 +62,52 @@ test('DXF R12 con polilíneas cerradas en milímetros', () => {
   assert.ok(dxf.trimEnd().endsWith('EOF'));
   assert.ok(Core.toDXF([[[25.4, 0], [0, 25.4], [0, 0]]], 'in').includes('\r\n1.0000\r\n'));
 });
+
+// ===================== Exportación a Bladework =====================
+const bwSource = readFileSync(new URL('../public/apps/silhouette-corte/bladework.js', import.meta.url), 'utf8');
+const Bladework = new Function('self', `${bwSource}\nreturn Bladework;`)({});
+
+// Misma regla que usa Bladework para avisar "in the dead zones of the registration marks":
+// 4 marcas en L, a 10 mm del borde y de 20 mm de largo, sobre A4.
+function enZonaProhibida(x, y) {
+  const i = 10, L = 20, W = 210, H = 297;
+  const dentro = x >= i && x <= W - i && y >= i && y <= H - i;
+  const [izq, arr, der, aba] = [x < i + L, y < i + L, x > W - i - L, y > H - i - L];
+  return !dentro || (izq && arr) || (der && arr) || (izq && aba) || (der && aba);
+}
+const cuadrado = (x, y, l) => ({ poly: [[x, y], [x + l, y], [x + l, y + l], [x, y + l]], box: { x0: x, y0: y, x1: x + l, y1: y + l }, href: 'data:image/png;base64,AA==' });
+
+test('Bladework: proyecto con mat 12×12, hoja A4 y marcas de registro', () => {
+  const out = Bladework.build({ name: 'prueba', w: 100, h: 50, stickers: [cuadrado(0, 0, 50), cuadrado(50, 0, 50)] });
+  const doc = JSON.parse(out.text);
+  assert.equal(doc.format, 'bladework-project');
+  assert.equal(doc.version, 1);
+  assert.equal(doc.document.matId, '12x12');
+  assert.deepEqual(doc.document.sheet, { widthMm: 210, heightMm: 297 });
+  assert.deepEqual(doc.document.registration, { pageWidth: 210, pageHeight: 297, count: 4, inset: 10 });
+  assert.equal(doc.document.shapes.length, 2);
+  for (const g of doc.document.shapes) {
+    assert.equal(g.kind, 'group');
+    assert.deepEqual(g.children.map((c) => c.kind), ['image', 'path']);
+    assert.equal(g.children[1].segments.at(-1).type, 'Z');
+  }
+  assert.equal(out.fit.scale, 1); // 10 × 5 cm entra a tamaño real
+});
+
+test('Bladework: ni cortes ni esquinas de imagen caen en las zonas de las marcas', () => {
+  // Diseño casi del tamaño de la hoja, con stickers en las cuatro esquinas.
+  const stickers = [cuadrado(0, 0, 40), cuadrado(150, 0, 40), cuadrado(0, 230, 40), cuadrado(150, 230, 40), cuadrado(75, 115, 40)];
+  const out = Bladework.build({ name: 'esquinas', w: 190, h: 270, stickers });
+  assert.ok(out.fit.scale < 1, 'tiene que achicarse para no tapar las marcas');
+  for (const g of JSON.parse(out.text).document.shapes) {
+    const [img, cut] = g.children;
+    const [x, y] = img.transform.slice(4);
+    const puntos = [[x, y], [x + img.width, y], [x, y + img.height], [x + img.width, y + img.height],
+      ...cut.segments.filter((s) => s.to).map((s) => [s.to.x, s.to.y])];
+    for (const [px, py] of puntos) assert.ok(!enZonaProhibida(px, py), `(${px}, ${py}) en zona prohibida`);
+  }
+});
+
+test('Bladework: si no entra en la A4 ni achicado, no genera archivo', () => {
+  assert.equal(Bladework.build({ name: 'x', w: 2000, h: 20, stickers: [cuadrado(0, 0, 20)] }), null);
+});

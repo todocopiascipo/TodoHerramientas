@@ -58,9 +58,9 @@ export const TOOLS = [
     group: 'impresion',
     icon: 'images',
     title: 'AutoFigu',
-    subtitle: 'Figuritas, fotos carnet, personalizados y folletos A6/A5 en hoja A4.',
+    subtitle: 'Figuritas, fotos carnet, personalizados (A4 o A3) y folletos A6/A5.',
     description: 'Armá láminas A4 de figuritas, fotos carnet y folletos a partir de tus fotos.',
-    keywords: 'figurita foto carnet folleto lamina a6 a5',
+    keywords: 'figurita foto carnet folleto lamina a6 a5 a4 a3 personalizado copias',
     src: '/apps/autofigu/index.html'
   },
   {
@@ -73,6 +73,28 @@ export const TOOLS = [
     description: 'Invertí imágenes o PDF con fondo negro para imprimir más claro y ahorrar tóner.',
     keywords: 'invertir negro blanco toner pdf imagen',
     src: '/apps/inversor-bn-impresion/index.html'
+  },
+  {
+    id: 'auto-poster',
+    path: '/auto-poster',
+    group: 'impresion',
+    icon: 'poster',
+    title: 'Auto Póster',
+    subtitle: 'Dividí una imagen en 2, 4 o 6 hojas A4 o A3 para armar un póster.',
+    description: 'Subí una imagen y dividila en 2, 4 o 6 hojas A4 o A3 con margen de 5 mm, lista para imprimir al 100% y pegar.',
+    keywords: 'poster afiche gigante mosaico dividir imagen hojas a4 a3 pegar ampliar',
+    src: '/apps/auto-poster/index.html'
+  },
+  {
+    id: 'dni',
+    path: '/dni',
+    group: 'impresion',
+    icon: 'idcard',
+    title: 'DNI',
+    subtitle: 'Frente y dorso del DNI recortados en una sola hoja, a tamaño real.',
+    description: 'Subí fotos o un PDF del DNI: se detecta y endereza cada cara y quedan frente y dorso en una A4 a 8,56 × 5,4 cm.',
+    keywords: 'dni documento identidad frente dorso fotocopia recortar escanear tarjeta credencial carnet',
+    src: '/apps/dni/index.html'
   },
   {
     id: 'todoautos',

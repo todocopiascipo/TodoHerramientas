@@ -1,15 +1,17 @@
 # Todo Copias - Suite fusionada
 
-Web app local con diez herramientas integradas:
+Web app local con doce herramientas integradas:
 
 - Presupuestos: calculadora para fotocopias, impresiones, papeles especiales y anillados.
 - Talonarios: numerador PDF ORIGINAL/COPIA para plantillas limpias.
 - Presets de talonarios: configuraciones reutilizables para trabajos frecuentes.
-- AutoFigu: generador de laminas A4 para figuritas, fotos carnet y folletos. Incluye rotacion de imagen, cantidad automatica en personalizado y opcion para ocultar marcas de corte.
+- AutoFigu: generador de laminas A4 para figuritas, fotos carnet y folletos. Incluye rotacion de imagen, cantidad automatica en personalizado, hoja A4 o A3 en personalizado (en A3 entra el doble de copias; el PDF sale en 297 x 420 mm), botones independientes "Aplicar esta rotacion a todas las fotos" y "Aplicar este ajuste a todas las fotos", boton Deshacer general (tambien Ctrl+Z) que revierte paso a paso cualquier cambio (rotar, ajustar, recortar, tamanos, hoja, cantidades, modulo, agregar o quitar fotos) y opcion para ocultar marcas de corte.
 - TARJETAS: matriz A4 de 10 tarjetas de 90 x 50 mm, simple o doble faz, con diseños de 95 x 55 mm, vista previa y marcas de corte solo en el frente.
 - Inversor B/N Impresion: herramienta para invertir blanco y negro antes de imprimir.
 - TodoPedidos: armado de pedidos para proveedores con Excel opcional, precios estimados y listas guardadas.
 - TodoAutos V 1.1: generador de carteles A4 para vinilo rotulado con exportacion SVG/PNG transparente. El PNG exporta A4 a 150 DPI con metadata fisica para reducir peso.
+- Auto Póster: divide una imagen en 2, 4 o 6 hojas A4 o A3 (margen de 5 mm por lado) y genera un PDF para imprimir al 100% y armar un póster.
+- DNI: detecta y recorta frente y dorso del DNI desde dos fotos, una foto o escaneo con las dos caras, o un PDF con una cara por hoja, y los pone en una A4 a tamano real (85,6 x 54 mm).
 - Contorno Silhouette: linea de corte con desplazamiento para hojas de stickers, lista para imprimir y cortar con Silhouette Studio.
 - Vectorizar para vinilo: imagen a SVG (colores planos o imagen incrustada) con fondo quitado opcional y linea de corte cian 100% de 0,25 pt con desplazamiento, lista para Illustrator. Tambien exporta PDF CMYK.
 
@@ -69,6 +71,31 @@ npm run build
 
 Las pruebas comprueban medidas, demasía, paginado, alineación doble faz, PDF A4, marcas solo en frente, preferencias de impresión y PDFs de entrada rotados.
 
+## Auto Póster
+
+Abrir **Auto Póster** desde Inicio o entrar a `/auto-poster`.
+
+1. Subir o arrastrar una imagen (también se puede pegar con Ctrl+V).
+2. Elegir la **hoja** (A4 o A3) y la **cantidad de hojas** (2, 4 o 6).
+3. Elegir la **disposición**: se calculan todas las combinaciones (por ejemplo 3 × 2 o 2 × 3, hojas verticales u horizontales) y se marca la que deja la imagen más grande. Se muestra el tamaño final de cada opción.
+4. Elegir el **encaje**: *Imagen completa* (puede sobrar blanco) o *Llenar las hojas* (recorta los bordes).
+5. Opcional: **superposición para pegar** (5, 10 o 15 mm) y número de hoja en el margen.
+6. **Descargar PDF**: una página por hoja, en orden de lectura.
+
+Cada hoja deja **5 mm sin imprimir por lado**: la imagen ocupa solo el área útil (A4: 200 × 287 mm, A3: 287 × 410 mm), así que el PDF se imprime al **100% / Tamaño real** sin que la impresora corte nada. Sin superposición, se recorta el margen blanco y se unen las hojas a tope; con superposición, cada hoja repite una franja de la siguiente (marcada con marquitas en el margen) para pegarlas encimadas. La página avisa si la imagen queda con menos de 150 DPI al tamaño final. La división está en `public/apps/auto-poster/poster.js` (probada en `tests/auto-poster.test.js`).
+
+## DNI
+
+Abrir **DNI** desde Inicio o entrar a `/dni`.
+
+1. Subir o arrastrar los archivos (también se puede pegar con Ctrl+V). Sirven: **dos fotos** (frente y dorso, sacadas con el celular aunque estén torcidas o mal recortadas), **una foto o escaneo con las dos caras**, o un **PDF** con cada cara en una hoja completa. Se pueden subir juntos o de a uno.
+2. En cada foto o página se busca la tarjeta, se corrige la perspectiva y se recorta al borde. Las caras se ordenan como vienen (la primera es el frente); **Intercambiar frente y dorso** las da vuelta y **Tomar de** permite elegir otra.
+3. Si una cara muestra **Revisá el recorte** (o no quedó bien), **Ajustar recorte** abre un editor con las cuatro esquinas para arrastrar (con lupa), la vista del resultado y las opciones *Girar 90°*, *Volver al recorte automático* y *Usar la imagen completa*. **Girar 180°** corrige una cara que salió al revés.
+4. Elegir el tamaño (**DNI real 85,6 × 54 mm** o **9 × 5,7 cm**), la ubicación en la A4 (arriba, al centro o en fila) y los retoques: mejorar contraste, blanco y negro, esquinas redondeadas y línea fina de corte.
+5. **Descargar PDF** o **Imprimir**, siempre al 100% / tamaño real.
+
+La detección (máscara por diferencia con el fondo y por bordes, cuadrilátero ajustado a cada lado de la tarjeta y puntaje por proporción ISO ID-1) y el enderezado por homografía están en `public/apps/dni/detect.js`, probados en `tests/dni.test.js`. Cada cara se genera a 300 dpi. Los PDF se leen con pdf.js (hasta 8 páginas, a 200 dpi). Las fotos HEIC del iPhone no se pueden abrir en el navegador: hay que mandarlas como JPG.
+
 ## Contorno Silhouette
 
 Abrir **Contorno Silhouette** desde Inicio o entrar a `/silhouette-corte`.
@@ -77,9 +104,11 @@ Abrir **Contorno Silhouette** desde Inicio o entrar a `/silhouette-corte`.
 2. Indicar la **cantidad de figuras** de cada imagen, o dejarla vacía para que se detecten solas. Con una cantidad fija, las piezas más cercanas se agrupan hasta llegar a ese número (los adornos sueltos se unen a su figura con un puente).
 3. Ajustar el **ancho** de la hoja impresa (cm), el **desplazamiento** (mm) y el **suavizado** de la línea. En Ajustes avanzados: unir adornos, separación mínima entre cortes, tolerancia del fondo y unidades del DXF.
 4. Tocar **Procesar**. La barra de progreso muestra cada paso (fondo, separación de stickers, líneas de corte) y queda en verde al terminar. Si después se cambia algún ajuste, la barra pasa a naranja y hay que volver a procesar antes de descargar.
-5. Descargar el **PNG para Silhouette**.
+5. Elegir el formato de descarga: **Silhouette Studio** (PNG) o **Bladework** (`.bladework`), y descargar.
 
 El PNG es transparente por fuera de la línea de corte y tiene el borde blanco del sticker incluido. Silhouette Studio (también la edición Basic) auto-traza el borde de los PNG transparentes al abrirlos, así que la línea de corte queda pegada a la imagen: no hay que alinear ni escalar dos archivos. Si no aparecen las líneas de corte, activar una vez *Editar › Preferencias › Importar › PNG › Auto-trazado*. El PNG se exporta a 300 DPI como mínimo, con la resolución guardada para entrar al tamaño real; el nombre del archivo incluye la medida en mm para verificarla.
+
+**Bladework** ([bladework.app](https://bladework.app/)): se descarga un proyecto `.bladework` (el formato propio de Bladework, JSON) que se abre con *File › Open…*. Viene armado con el **mat estándar 12×12**, una **hoja A4** en la esquina superior izquierda del mat y **4 marcas de registro en L** a 10 mm del borde (los valores por defecto de Bladework). Cada sticker va como un grupo con su recorte de imagen y su línea de corte, así se puede mover sin perder el registro. Bladework no deja cortar si algún punto (incluidas las esquinas de cada imagen) cae en las zonas de las marcas, así que el diseño se ubica en la A4 respetando esa regla y, si hace falta, se achica lo justo; la herramienta avisa el porcentaje antes de descargar. La imagen va a su resolución original (máximo 300 DPI), porque en Bladework el corte es vectorial. Para imprimir: *Print page* al 100%.
 
 Opción avanzada: un ZIP con el corte en **DXF** (R12, mm o pulgadas), el PNG del mismo contorno exterior y un LEEME con las medidas, para alinearlos a mano con *Alinear › Centro + Medio*.
 
@@ -109,6 +138,8 @@ public/apps/inversor-bn-impresion
 public/apps/todopedidos
 public/apps/todoautos
 public/apps/silhouette-corte
+public/apps/auto-poster
+public/apps/dni
 public/apps/vector-vinilo
 ```
 
