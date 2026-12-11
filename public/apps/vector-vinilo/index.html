@@ -61,9 +61,14 @@
       </select>
     </div>
     <div class="field cut-only">
-      <label for="offset">Desplazamiento exterior <output id="offsetO"></output></label>
-      <input type="range" id="offset" min="0" max="10" step="0.25" value="2">
-      <small>Distancia entre el dibujo y la línea de corte.</small>
+      <label for="offset">Desplazamiento <output id="offsetO"></output></label>
+      <input type="range" id="offset" min="-5" max="10" step="0.25" value="2">
+      <small>Positivo = la línea va por fuera del dibujo. Negativo = va por dentro (desplazamiento interior).</small>
+    </div>
+    <div class="field cut-only">
+      <label for="cutSimple">Corte simple <output id="cutSimpleO"></output></label>
+      <input type="range" id="cutSimple" min="0" max="1" step="0.05" value="0.6">
+      <small>Más alto = línea más lisa y con menos nodos para el plotter; tapa entrantes chicos del dibujo.
     </div>
     <div class="row2 cut-only">
       <div class="field">
@@ -117,7 +122,7 @@
     <div class="stats">
       <div class="stat">Documento<b id="sSize">–</b></div>
       <div class="stat">Colores<b id="sColors">–</b></div>
-      <div class="stat">Nodos<b id="sNodes">–</b></div>
+      <div class="stat">Nodos del corte<b id="sNodes">–</b></div>
       <div class="actions">
         <button class="ghost" id="dlPdf" disabled>PDF CMYK</button>
         <button class="success" id="dlSvg" disabled>Descargar SVG</button>
