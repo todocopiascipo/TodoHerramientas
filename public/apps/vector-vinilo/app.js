@@ -20,12 +20,13 @@ function runTracer(payload, onProgress) {
 
 // ===================== Estado y ajustes =====================
 const $ = id => document.getElementById(id);
-const DEF = { width: 10, removeBg: true, art: 'vector', colors: 10, smooth: 0.5, cut: 'figure', offset: 2, stroke: 0.25, detail: '1400', whiteBase: true, single: true, tol: 40, join: 3, speckle: 0.4 };
+const DEF = { width: 10, removeBg: true, art: 'vector', colors: 10, smooth: 0.5, cut: 'figure', offset: 2, cutSimple: 0.6, stroke: 0.25, detail: '1400', whiteBase: true, single: true, tol: 40, join: 3, speckle: 0.4 };
 const STORE = 'todocopias-vector-vinilo';
 let S = { ...DEF };
 try { const saved = JSON.parse(localStorage.getItem(STORE) || 'null'); if (saved) S = { ...DEF, ...saved }; } catch (e) {}
-const fmt = { width: v => v + ' cm', colors: v => v, smooth: v => Math.round(v * 100) + '%', offset: v => String(v).replace('.', ',') + ' mm', tol: v => v, join: v => String(v).replace('.', ',') + ' mm', speckle: v => String(v).replace('.', ',') + ' mm' };
-const ZERO_OK = new Set(['offset', 'join', 'smooth']);
+const fmt = { width: v => v + ' cm', colors: v => v, smooth: v => Math.round(v * 100) + '%', offset: v => (v > 0 ? '+' : '') + String(v).replace('.', ',') + ' mm' + (v < 0 ? ' (interior)' : v > 0 ? ' (exterior)' : ''), cutSimple: v => Math.round(v * 100) + '%', tol: v => v, join: v => String(v).replace('.', ',') + ' mm', speckle: v => String(v).replace('.', ',') + ' mm' };
+const ZERO_OK = new Set(['join', 'smooth', 'cutSimple']);
+const SIGNED = new Set(['offset']);
 function syncUI() {
   for (const k of Object.keys(DEF)) { const el = $(k); if (!el) continue; if (el.type === 'checkbox') el.checked = S[k]; else el.value = S[k]; const o = $(k + 'O'); if (o) o.textContent = fmt[k](S[k]); }
   toggles();
@@ -35,7 +36,7 @@ function readUI() {
     const el = $(k); if (!el) continue;
     if (el.type === 'checkbox') S[k] = el.checked;
     else if (el.tagName === 'SELECT') S[k] = el.value;
-    else { const v = parseFloat(el.value); if (isFinite(v) && (v > 0 || ZERO_OK.has(k) && v === 0)) S[k] = v; }
+    else { const v = parseFloat(el.value); if (isFinite(v) && (v > 0 || ZERO_OK.has(k) && v === 0 || SIGNED.has(k))) S[k] = v; }
     const o = $(k + 'O'); if (o) o.textContent = fmt[k](S[k]);
   }
   try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {}
@@ -59,7 +60,7 @@ function setProgress(state, frac, label) {
   $('progTrack').setAttribute('aria-valuenow', pct); $('progLabel').textContent = label;
   $('progPct').textContent = state === 'busy' || state === 'done' ? pct + '%' : '';
 }
-const computeKey = () => JSON.stringify([S.width, S.removeBg, S.art, S.colors, S.smooth, S.cut, S.offset, S.single, S.tol, S.join, S.speckle, S.detail]);
+const computeKey = () => JSON.stringify([S.width, S.removeBg, S.art, S.colors, S.smooth, S.cut, S.offset, S.cutSimple, S.single, S.tol, S.join, S.speckle, S.detail]);
 const fresh = () => !!(item && item.result && item.key === computeKey());
 function refreshState() {
   PROC_BTNS.forEach(b => { b.disabled = !item || running; b.textContent = running ? 'Procesando…' : 'Procesar'; });
@@ -111,14 +112,14 @@ async function compute(onProgress) {
   const s = Math.min(1, parseInt(S.detail, 10) / Math.max(W, H));
   const iw = Math.max(1, Math.round(W * s)), ih = Math.max(1, Math.round(H * s));
   const mmPerPx = wMm / iw;
-  const margin = Math.ceil((S.offset + S.join + 2) / mmPerPx) + 4;
+  const margin = Math.ceil((Math.max(0, S.offset) + S.join + Tracer.cutParams(S.cutSimple).closeMm + 2) / mmPerPx) + 4;
   const ww = iw + 2 * margin, wh = ih + 2 * margin;
   const c = document.createElement('canvas'); c.width = ww; c.height = wh;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#fff'; g.fillRect(0, 0, ww, wh);
   g.imageSmoothingQuality = 'high'; g.drawImage(item.img, margin, margin, iw, ih);
   const work = g.getImageData(0, 0, ww, wh).data;
-  const opts = { mmPerPx, margin, iw, ih, removeBg: S.removeBg, tol: S.tol, art: S.art, colors: S.colors, smooth: S.smooth, speckleMm: S.speckle, cut: S.cut, offsetMm: S.offset, single: S.single, joinMm: S.join };
+  const opts = { mmPerPx, margin, iw, ih, removeBg: S.removeBg, tol: S.tol, art: S.art, colors: S.colors, smooth: S.smooth, speckleMm: S.speckle, cut: S.cut, offsetMm: S.offset, cutSimple: S.cutSimple, single: S.single, joinMm: S.join };
   const R = await runTracer({ work, ww, wh, opts }, (p, l) => onProgress(0.03 + p * 0.85, l));
   item.imageHref = S.art === 'image' ? await embedImage(R, W, H, ww, margin, s, onProgress) : null;
   item.result = R; item.key = key; item.wMm = wMm; item.hMm = wMm * H / W; item.dpi = 25.4 * W / wMm;
@@ -150,11 +151,12 @@ function render() {
   setView(URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
   $('sSize').textContent = box.w.toFixed(1).replace('.', ',') + ' × ' + box.h.toFixed(1).replace('.', ',') + ' mm';
   $('sColors').textContent = S.art === 'vector' ? R.layers.length : 'imagen';
-  $('sNodes').textContent = Tracer.nodeCount(R).toLocaleString('es-AR');
+  $('sNodes').textContent = R.curves.length ? Tracer.cutNodes(R).toLocaleString('es-AR') : '–';
   const w = $('warn'), notes = [];
   if (S.art === 'image' && item.dpi < 150) notes.push(`Resolución baja para ${S.width} cm de ancho (${Math.round(item.dpi)} dpi): la imagen incrustada puede verse pixelada.`);
   if (S.art === 'vector' && item.dpi < 100) notes.push(`La imagen es chica para ${S.width} cm (${Math.round(item.dpi)} dpi): el vector puede salir con bordes ondulados. Probá con más suavizado o una imagen más grande.`);
-  if (S.cut === 'figure' && !R.cut.length) notes.push('No encontré la figura para el corte: probá subir la tolerancia del fondo o usar "Rectángulo redondeado".');
+  if (S.cut !== 'none' && S.offset < 0 && S.whiteBase) notes.push('Con desplazamiento interior la línea corta dentro del dibujo: la base blanca queda tapada por el arte.');
+  if (S.cut === 'figure' && !R.cut.length) notes.push('No encontré la figura para el corte: probá subir la tolerancia del fondo, achicar el desplazamiento interior o usar "Rectángulo redondeado".');
   if (S.cut === 'figure' && R.cut.length > 1) notes.push(`Salieron ${R.cut.length} líneas de corte separadas. Activá "Un solo contorno" o subí "Unir partes cercanas" si querés una sola.`);
   w.textContent = notes.join(' '); w.classList.toggle('on', notes.length > 0);
 }
@@ -199,14 +201,14 @@ $('dlPdf').onclick = async () => {
     doc.setTitle(item.name); doc.setCreator('Todo Copias · Vectorizar para vinilo');
     const page = doc.addPage([W, H]);
     const at = { x: 0, y: H };
-    if (o.whiteBase && R.cut.length) page.drawSvgPath(Tracer.pathD(R.cut, PT, B.x0, B.y0), { ...at, color: cmyk(0, 0, 0, 0) });
+    if (o.whiteBase && R.cut.length) page.drawSvgPath(Tracer.curvesD(R.curves, PT, B.x0, B.y0), { ...at, color: cmyk(0, 0, 0, 0) });
     if (o.art === 'vector') {
       for (const ly of R.layers) { const [c, m, y, k] = Tracer.rgb2cmyk(ly.color); page.drawSvgPath(Tracer.pathD(ly.loops, PT, B.x0, B.y0), { ...at, color: cmyk(c, m, y, k) }); }
     } else if (item.imageHref) {
       const png = await doc.embedPng(item.imageHref);
       page.drawImage(png, { x: -B.x0 * PT, y: H + B.y0 * PT - o.hMm * PT, width: o.wMm * PT, height: o.hMm * PT });
     }
-    if (R.cut.length) page.drawSvgPath(Tracer.pathD(R.cut, PT, B.x0, B.y0), { ...at, borderColor: cmyk(1, 0, 0, 0), borderWidth: S.stroke });
+    if (R.cut.length) page.drawSvgPath(Tracer.curvesD(R.curves, PT, B.x0, B.y0), { ...at, borderColor: cmyk(1, 0, 0, 0), borderWidth: S.stroke });
     const bytes = await doc.save();
     saveBlob(fileBase(B) + '_CMYK.pdf', new Blob([bytes], { type: 'application/pdf' }));
   } catch (e) { setProgress('error', 1, 'Error al armar el PDF: ' + e.message); }

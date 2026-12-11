@@ -82,3 +82,31 @@ test('conversión CMYK simple: negro puro a K100 y cian RGB a cian', () => {
   const [c, m, y, k] = Tracer.rgb2cmyk([0, 255, 255]);
   assert.equal(c, 1); assert.equal(m, 0); assert.equal(y, 0); assert.equal(k, 0);
 });
+
+test('desplazamiento negativo: la línea de corte va por dentro del dibujo', () => {
+  const R = Tracer.run(sample(), W, H, { ...OPTS, offsetMm: -2 });
+  assert.equal(R.cut.length, 1);
+  const b = bbox(R.cut);
+  // disco de 40 mm − 2 mm por lado = 36 mm
+  assert.ok(Math.abs((b.x1 - b.x0) - 36) < 1.5, `ancho corte ${b.x1 - b.x0}`);
+  assert.ok(Math.abs(b.x0 - (10 + 2)) < 1, `x0 ${b.x0}`);
+  // rectángulo hacia adentro
+  const r = Tracer.run(sample(), W, H, { ...OPTS, removeBg: false, cut: 'rect', offsetMm: -3 });
+  const rb = bbox(r.cut);
+  assert.ok(Math.abs(rb.x0 - 3) < 0.01 && Math.abs(rb.x1 - 57) < 0.01, `rect x ${rb.x0}..${rb.x1}`);
+});
+
+test('la línea de corte es simple: pocos nodos y sin escalones', () => {
+  const R = Tracer.run(sample(), W, H, OPTS);
+  const nodes = Tracer.cutNodes(R);
+  assert.ok(nodes >= 4 && nodes <= 16, `nodos ${nodes}`);
+  // todos los puntos de la curva quedan cerca de un círculo de 23 mm de radio (disco + 3 mm)
+  const cx = 30, cy = 25; // centro del disco en mm dentro de la imagen
+  for (const [x, y] of R.cut[0]) assert.ok(Math.abs(Math.hypot(x - cx, y - cy) - 23) < 0.8, `radio ${Math.hypot(x - cx, y - cy)}`);
+  // con más simplicidad, nunca más nodos
+  const R2 = Tracer.run(sample(), W, H, { ...OPTS, cutSimple: 1 });
+  assert.ok(Tracer.cutNodes(R2) <= nodes);
+  const { svg } = Tracer.buildSVG(R, { name: 'x', art: 'vector', removeBg: true, whiteBase: true, strokePt: 0.25, wMm: 60, hMm: 50 });
+  const cut = svg.match(/<g id="CORTE">[\s\S]*?<\/g>/)[0];
+  assert.equal((cut.match(/C/g) || []).length - 1, nodes); // la "C" de id="CORTE" no cuenta
+});
