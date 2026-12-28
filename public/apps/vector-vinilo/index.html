@@ -15,7 +15,7 @@
   <body>
 <header class="band wrap tool-header" style="padding-bottom:8px">
   <h1>Vectorizar para vinilo</h1>
-  <p>Subí una imagen y descargá un <b>SVG</b> listo para Illustrator: dibujo vectorizado, fondo quitado (opcional) y línea de corte <b>cian 100%</b> con desplazamiento exterior.</p>
+  <p>Subí una imagen y descargá un <b>PDF CMYK</b> listo para Illustrator: dibujo vectorizado, fondo quitado (opcional) y línea de corte en <b>C100 M0 Y0 K0</b> exacto con desplazamiento exterior. También podés bajar un SVG.</p>
 </header>
 
 <main class="band wrap main" style="padding-top:12px">
@@ -124,8 +124,8 @@
       <div class="stat">Colores<b id="sColors">–</b></div>
       <div class="stat">Nodos del corte<b id="sNodes">–</b></div>
       <div class="actions">
-        <button class="ghost" id="dlPdf" disabled>PDF CMYK</button>
-        <button class="success" id="dlSvg" disabled>Descargar SVG</button>
+        <button class="ghost" id="dlSvg" disabled>SVG (RGB)</button>
+        <button class="success" id="dlPdf" disabled>Descargar PDF CMYK</button>
       </div>
     </div>
     <div class="msg" id="msg" role="status"></div>
@@ -135,9 +135,8 @@
 <section class="band wrap" style="padding-top:0">
   <h2>Cómo seguir en Illustrator</h2>
   <ol class="steps">
-    <li>Abrí el SVG con <b>Archivo › Abrir</b>. Mide lo que dice "Documento" (el nombre del archivo también lleva la medida). Adentro hay tres grupos: <b>BLANCO</b> (base hasta el corte), <b>ARTE</b> (el dibujo) y <b>CORTE</b> (la línea).</li>
-    <li>El SVG guarda colores en RGB: la línea va en <b>#00AEEF</b>, el equivalente de cian puro. Con el documento en CMYK (<b>Archivo › Modo de color del documento › CMYK</b>), seleccioná la línea, usá <b>Seleccionar › Igual › Color de trazo</b> y fijala en <b>C100 M0 Y0 K0</b> (o en la muestra de corte de tu RIP).</li>
-    <li>Si preferís no tocar colores, descargá el <b>PDF CMYK</b>: la línea ya viene en C100 exacto y 0,25 pt. El dibujo se convierte a CMYK de forma simple; revisá los colores antes de imprimir.</li>
+    <li>Abrí el <b>PDF CMYK</b> con <b>Archivo › Abrir</b>. Mide lo que dice "Documento" (el nombre del archivo también lleva la medida). La línea de corte ya viene en <b>C100 M0 Y0 K0</b> exacto y 0,25 pt. El dibujo se convierte a CMYK de forma simple; revisá los colores antes de imprimir.</li>
+    <li>El <b>SVG</b> solo puede guardar colores RGB: Illustrator convierte la línea (#00AEEF) con su perfil y queda en algo como C71 M13, no en C100. Si usás el SVG, seleccioná la línea, usá <b>Seleccionar › Igual › Color de trazo</b> y fijala a mano en <b>C100 M0 Y0 K0</b> (o en la muestra de corte de tu RIP). Adentro hay tres grupos: <b>BLANCO</b>, <b>ARTE</b> y <b>CORTE</b>.</li>
     <li>Pasá la línea de corte a su propia capa, revisá que el trazo no tenga relleno y mandá a imprimir y cortar.</li>
   </ol>
 </section>
