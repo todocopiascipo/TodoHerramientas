@@ -761,6 +761,10 @@
       margin-bottom: 12px;
     }
 
+    .size-collapsible > .module-hint {
+      margin: 0 0 10px;
+    }
+
     .size-summary {
       color: var(--muted);
       font-size: 0.85rem;
@@ -779,7 +783,8 @@
       align-items: center;
     }
 
-    .print-row[data-size] {
+    .print-row[data-size],
+    .print-row[data-extra] {
       padding: 8px 10px;
       border: 1px solid var(--line);
       border-radius: var(--radius);
@@ -1272,6 +1277,15 @@
             </details>
           </div>
 
+          <details class="size-section size-collapsible" id="extraProducts">
+            <summary>
+              <span class="module-title">Otros productos</span>
+              <span class="size-summary" data-extra-summary>Sin cantidades</span>
+            </summary>
+            <p class="module-hint">Productos menos comunes. La cantidad es por pack o juego. Los precios se guardan; desbloqueá el candado para cambiarlos.</p>
+            <div class="print-table" data-extra-rows></div>
+          </details>
+
           <div class="discount-card">
             <div class="discount-title">
               <span>Descuento</span>
@@ -1354,6 +1368,14 @@
       { id: "23-25mm", label: "23-25mm", maxSheets: 160, price: 5000 },
       { id: "29-33mm", label: "29-33mm", maxSheets: 250, price: 6000 },
       { id: "40-45-50mm", label: "40-45-50mm", maxSheets: 540, price: 7000 }
+    ];
+
+    // Productos menos comunes: se cobran por pack. Los precios se guardan como los de impresión.
+    const EXTRA_PRODUCTS = [
+      { id: "tarjetas-sf", label: "Tarjetas Simple Faz x10 unidades", price: 2500 },
+      { id: "tarjetas-df", label: "Tarjetas Doble Faz x10 unidades", price: 4500 },
+      { id: "libretas-a7", label: "Pack x4 Mini Libretas Abrochadas A7", price: 4000 },
+      { id: "libretas-a6", label: "Pack x4 Mini Libretas Abrochadas A6", price: 8000 }
     ];
 
     const LOCK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -1454,9 +1476,17 @@
       });
     }
 
+    // Clave de precio y nombre de una fila, sea de impresión o de "Otros productos".
+    function rowPriceKey(row) {
+      return row.dataset.extra ? `extra.${row.dataset.extra}` : priceKey(row.dataset.size, row.dataset.type);
+    }
+
+    function rowName(row) {
+      if (row.dataset.extra) return getExtraProduct(row.dataset.extra).label;
+      return `${row.dataset.size} ${PRINT_TYPES.find((item) => item.id === row.dataset.type).label}`;
+    }
+
     function setLock(row, locked) {
-      const size = row.dataset.size;
-      const type = PRINT_TYPES.find((item) => item.id === row.dataset.type);
       const input = row.querySelector("[data-price]");
       const button = row.querySelector("[data-lock]");
       input.readOnly = locked;
@@ -1464,8 +1494,8 @@
       button.setAttribute("aria-pressed", String(locked));
       button.innerHTML = locked ? LOCK_ICON : UNLOCK_ICON;
       button.title = locked ? "Precio bloqueado: tocá para desbloquear" : "Precio desbloqueado: tocá para bloquear";
-      button.setAttribute("aria-label", `${locked ? "Desbloquear" : "Bloquear"} precio ${size} ${type.label}`);
-      safeStorageSet(`${LOCK_PREFIX}${priceKey(size, type.id)}`, locked ? "1" : "0");
+      button.setAttribute("aria-label", `${locked ? "Desbloquear" : "Bloquear"} precio ${rowName(row)}`);
+      safeStorageSet(`${LOCK_PREFIX}${rowPriceKey(row)}`, locked ? "1" : "0");
       if (!locked) {
         input.focus();
         input.select();
@@ -1479,6 +1509,58 @@
         const price = toNumber(row.querySelector("[data-price]").value);
         return { row, size: row.dataset.size, type, quantity, price, total: quantity * price };
       });
+    }
+
+    // ---------- Otros productos ----------
+    function getExtraProduct(id) {
+      return EXTRA_PRODUCTS.find((product) => product.id === id);
+    }
+
+    function loadExtraPrice(product) {
+      const stored = safeStorageGet(`${STORAGE_PREFIX}extra.${product.id}`);
+      return stored === null || stored === "" ? product.price : toNumber(stored);
+    }
+
+    function renderExtraRows() {
+      $("[data-extra-rows]").innerHTML = `
+        <div class="print-row print-row-head" aria-hidden="true">
+          <span>Producto</span><span>Cantidad</span><span>Precio unitario</span><span>Subtotal</span>
+        </div>
+        ${EXTRA_PRODUCTS.map((product) => {
+          const locked = safeStorageGet(`${LOCK_PREFIX}extra.${product.id}`) !== "0";
+          return `
+            <div class="print-row" data-extra="${product.id}">
+              <span class="print-label">${escapeHtml(product.label)}</span>
+              <div class="field">
+                <label class="mobile-label" for="qty-extra-${product.id}">Cantidad</label>
+                <input id="qty-extra-${product.id}" data-qty type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Cantidad ${escapeHtml(product.label)}">
+              </div>
+              <div class="field">
+                <label class="mobile-label" for="price-extra-${product.id}">Precio unitario</label>
+                <div class="price-input ${locked ? "is-locked" : ""}">
+                  <span class="currency">$</span>
+                  <input id="price-extra-${product.id}" data-price type="number" min="0" step="1" inputmode="numeric" value="${loadExtraPrice(product)}" ${locked ? "readonly" : ""} aria-label="Precio unitario ${escapeHtml(product.label)}">
+                  <button class="lock-button" type="button" data-lock aria-pressed="${locked}" title="${locked ? "Precio bloqueado: tocá para desbloquear" : "Precio desbloqueado: tocá para bloquear"}" aria-label="${locked ? "Desbloquear" : "Bloquear"} precio ${escapeHtml(product.label)}">${locked ? LOCK_ICON : UNLOCK_ICON}</button>
+                </div>
+              </div>
+              <div class="readonly-value" data-subtotal>$0</div>
+            </div>
+          `;
+        }).join("")}
+      `;
+    }
+
+    function getExtraLines() {
+      return [...document.querySelectorAll(".print-row[data-extra]")].map((row) => {
+        const quantity = toNumber(row.querySelector("[data-qty]").value);
+        const price = toNumber(row.querySelector("[data-price]").value);
+        return { row, product: getExtraProduct(row.dataset.extra), quantity, price, total: quantity * price };
+      });
+    }
+
+    function extraLineTexts(extras) {
+      return extras.filter((line) => line.quantity > 0).map((line) =>
+        `${line.quantity} × ${line.product.label} (${formatMoney(line.price)} c/u): ${formatMoney(line.total)}`);
     }
 
     // ---------- Anillados ----------
@@ -1602,7 +1684,18 @@
         ? `${a3.length} ${a3.length === 1 ? "tipo" : "tipos"} · ${formatMoney(a3.reduce((sum, line) => sum + line.total, 0))}`
         : "Sin cantidades";
 
-      const subtotal = lines.reduce((sum, line) => sum + line.total, 0) + getBindingSubtotal();
+      const extras = getExtraLines();
+      extras.forEach((line) => {
+        line.row.querySelector("[data-subtotal]").textContent = formatMoney(line.total);
+        line.row.classList.toggle("has-quantity", line.quantity > 0);
+      });
+      const usedExtras = extras.filter((line) => line.quantity > 0);
+      const extrasTotal = usedExtras.reduce((sum, line) => sum + line.total, 0);
+      $("[data-extra-summary]").textContent = usedExtras.length
+        ? `${usedExtras.length} ${usedExtras.length === 1 ? "producto" : "productos"} · ${formatMoney(extrasTotal)}`
+        : "Sin cantidades";
+
+      const subtotal = lines.reduce((sum, line) => sum + line.total, 0) + getBindingSubtotal() + extrasTotal;
       const discount = syncDiscount(subtotal);
       const total = subtotal - discount.amount;
       const preview = $("#preview");
@@ -1643,7 +1736,7 @@
     function buildSummaryLines(lines) {
       const text = lines.filter((line) => line.quantity > 0).map((line) =>
         printLineText(line.quantity, line.size, line.type, fazLabel(state.fazByKey.get(`${line.size}-${line.type.id}`)), line.price));
-      return text.concat(bindingLineTexts(getAllBindings()));
+      return text.concat(bindingLineTexts(getAllBindings()), extraLineTexts(getExtraLines()));
     }
 
     // Detalle: un bloque por PDF (impresiones + su anillado), y después lo que se cargó a mano.
@@ -1674,7 +1767,7 @@
         .map((line) => ({ line, rest: line.quantity - (fromPdf[`${line.size}-${line.type.id}`] || 0) }))
         .filter((item) => item.rest > 0)
         .map((item) => printLineText(item.rest, item.line.size, item.line.type, "", item.line.price))
-        .concat(bindingLineTexts(state.bindings));
+        .concat(bindingLineTexts(state.bindings), extraLineTexts(getExtraLines()));
       if (others.length) text.push("Otros", ...others);
       else if (text[text.length - 1] === "") text.pop();
       return { text, mismatch: false };
@@ -1728,6 +1821,7 @@
         detailed: state.detailed,
         quantities: Object.fromEntries(getLines().map((line) => [`${line.size}-${line.type.id}`, line.row.querySelector("[data-qty]").value])),
         bindings: state.bindings.map(({ type, quantity }) => ({ type, quantity })),
+        extras: Object.fromEntries(getExtraLines().filter((line) => line.quantity > 0).map((line) => [line.product.id, line.quantity])),
         discountAmount: $("#discountAmount").value
       };
     }
@@ -1755,6 +1849,8 @@
         });
       const bindings = (entry.bindings || []).reduce((sum, binding) => sum + toNumber(binding.quantity), 0);
       if (bindings) parts.push(`${bindings} anillado${bindings === 1 ? "" : "s"}`);
+      const extras = Object.values(entry.extras || {}).reduce((sum, value) => sum + toNumber(value), 0);
+      if (extras) parts.push(`${extras} ${extras === 1 ? "producto" : "productos"}`);
       return parts.join(" · ") || "Presupuesto";
     }
 
@@ -1808,6 +1904,11 @@
         if (input) input.value = value;
       });
       state.bindings = (entry.bindings || []).map((binding) => ({ ...binding, id: state.nextBindingId++ }));
+      Object.entries(entry.extras || {}).forEach(([id, value]) => {
+        const input = $(`#qty-extra-${id}`);
+        if (input) input.value = value;
+      });
+      if (Object.keys(entry.extras || {}).length) $("#extraProducts").open = true;
       $("#discountAmount").value = entry.discountAmount || "";
       state.fazByKey = entry.fazByKey
         ? new Map(Object.entries(entry.fazByKey).map(([key, modes]) => [key, new Set(modes)]))
@@ -2168,8 +2269,7 @@
     form.addEventListener("input", (event) => {
       const control = event.target;
       if (control.matches("[data-price]")) {
-        const row = control.closest(".print-row");
-        safeStorageSet(`${STORAGE_PREFIX}${priceKey(row.dataset.size, row.dataset.type)}`, String(toNumber(control.value)));
+        safeStorageSet(`${STORAGE_PREFIX}${rowPriceKey(control.closest(".print-row"))}`, String(toNumber(control.value)));
       }
       if (control.matches("[data-discount-input]")) state.discountMode = control.dataset.discountInput;
       if (control.matches("[data-binding-price]")) {
@@ -2265,6 +2365,7 @@
 
     loadBindingPrices();
     renderPrintRows();
+    renderExtraRows();
     renderBindingPrices();
     renderBindings();
     renderHistory();

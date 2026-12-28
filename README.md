@@ -2,7 +2,7 @@
 
 Web app local con doce herramientas integradas:
 
-- Presupuestos: calculadora para fotocopias, impresiones, papeles especiales y anillados.
+- Presupuestos: calculadora para fotocopias, impresiones, papeles especiales y anillados, con una seccion plegable "Otros productos" (tarjetas x10 simple y doble faz, packs x4 de mini libretas A7 y A6) con precios editables con candado.
 - Talonarios: numerador PDF ORIGINAL/COPIA para plantillas limpias.
 - Presets de talonarios: configuraciones reutilizables para trabajos frecuentes.
 - AutoFigu: generador de laminas A4 para figuritas, fotos carnet y folletos. Incluye rotacion de imagen, cantidad automatica en personalizado, hoja A4 o A3 en personalizado (en A3 entra el doble de copias; el PDF sale en 297 x 420 mm), botones independientes "Aplicar esta rotacion a todas las fotos" y "Aplicar este ajuste a todas las fotos", boton Deshacer general (tambien Ctrl+Z) que revierte paso a paso cualquier cambio (rotar, ajustar, recortar, tamanos, hoja, cantidades, modulo, agregar o quitar fotos) y opcion para ocultar marcas de corte.
